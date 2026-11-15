@@ -6,12 +6,30 @@ readme = "README.md"
 authors = [
     { name = "mahdiftikhar", email = "mahd.iftikhar@gmail.com" }
 ]
-requires-python = ">=3.14"
-dependencies = []
+requires-python = ">=3.12,<3.13"
+dependencies = ["robolab[isaac60]"]
 
-[project.scripts]
-cap5415-project = "cap5415_project:main"
+# Keep simulator resolution aligned with the pinned RoboLab submodule.
+# uv reads these settings from the root project, not from path dependencies.
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+prerelease = "allow"
+index-strategy = "unsafe-best-match"
+constraint-dependencies = ["warp-lang != 1.13.0.dev20260418"]
 
-[build-system]
-requires = ["uv_build>=0.13.5,<0.14.0"]
-build-backend = "uv_build"
+[tool.uv.extra-build-dependencies]
+flatdict = ["setuptools<81", "wheel"]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
+
+[tool.uv.sources]
+robolab = { path = "third_party/RoboLab", editable = true }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
