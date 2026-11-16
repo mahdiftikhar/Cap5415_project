@@ -1,111 +1,82 @@
-# CAP5415 Project
+# CAP5415 Project — robosuite on Apple Silicon
 
-Computer vision coursework project for CAP5415 at UCF, using [NVIDIA RoboLab](https://github.com/NVlabs/RoboLab) for robot manipulation simulation and evaluation.
+Team records: [documentation guide](docs/README.md),
+[work log](docs/WORK_LOG.md), and [decision log](docs/DECISIONS.md).
+Repository guidance for coding assistants is in [AGENTS.md](AGENTS.md).
 
-RoboLab is tracked as a Git submodule in `third_party/RoboLab`. Project code belongs in `src/`; the submodule records the upstream version used by this project.
+This branch uses robosuite and MuJoCo as its root uv environment.
+Run the commands below from the repository root. The existing RoboLab submodule
+is no longer a dependency; its local files have been left untouched.
 
-## Prerequisites
-
-- Git and [Git LFS](https://git-lfs.com/) for RoboLab's simulation assets.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) for Python and environment management.
-- For simulation: an x86_64 Linux machine with an NVIDIA RTX GPU, an Isaac Sim 6 compatible NVIDIA driver, and `ffmpeg`. See [NVIDIA's Isaac Sim requirements](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/requirements.html) for supported OS and driver versions. This project's uv environment targets Linux x86_64; macOS can be used for editing project code.
-
-Install uv on Linux or macOS:
+## Reproduce
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-Restart your terminal after installation, then check:
-
-```bash
-uv --version
-```
-
-On Ubuntu, install the system dependencies:
-
-```bash
-sudo apt update
-sudo apt install git curl git-lfs ffmpeg
-git lfs install
-```
-
-For the RTX 4090 lab workstation, use Ubuntu 22.04 or 24.04. Check the machine before installation:
-
-```bash
-nvidia-smi
-getconf GNU_LIBC_VERSION
-df -h .
-```
-
-Isaac Sim 6's Linux wheels require glibc 2.35+. NVIDIA lists Linux driver 580.95.05 as a tested version for Isaac Sim 6.0; check the [versioned requirements](https://docs.isaacsim.omniverse.nvidia.com/6.0.0/installation/requirements.html) when choosing a driver. Plan for at least 32 GB RAM and ample SSD space for simulator packages, assets, and caches. Install or update the system NVIDIA driver separately if needed; uv manages the Python packages.
-
-## Clone the project
-
-Clone with submodules so RoboLab is checked out at the version recorded by this project:
-
-```bash
-git clone --recurse-submodules https://github.com/mahdiftikhar/Cap5415_project.git
-cd Cap5415_project
-git -C third_party/RoboLab lfs pull
-```
-
-If you already cloned without submodules, run these commands from the project root:
-
-```bash
-git submodule update --init --recursive
-git -C third_party/RoboLab lfs pull
-```
-
-After pulling project updates, repeat those last two commands to sync the recorded submodule revision and its assets.
-
-## Set up the environment with uv
-
-The target is the RTX 4090 lab workstation. See the [Newton investigation notes](docs/NEWTON_SETUP.md) for why the cluster's listed GPUs do not support the existing RoboLab camera-rendering setup.
-
-The project uses **Python 3.12, Isaac Sim 6.0.1, and Isaac Lab 3.0.0b2.post1**, following [RoboLab's Isaac Sim 6 setup](third_party/RoboLab/docs/isaac_sim_6.md). Isaac Lab 3 is a beta release.
-
-On the Linux GPU machine, run from the project root:
-
-```bash
-uv python install 3.12
 uv sync --locked
-uv run python --version
+uv run python scripts/viewer.py
 ```
 
-This creates the root `.venv` and installs RoboLab from the submodule in editable mode, including its `isaac60` dependencies. The root configuration includes the NVIDIA and CUDA PyTorch indexes and RoboLab's build settings. Downloads can be large.
+Choose **6 (PickPlace)**, then **5 (Panda)**. This launches the installed,
+unmodified `robosuite.demos.demo_random_action` example. The demo samples random
+actions for 10,000 steps; it does not solve the task. Use Ctrl+C in the terminal
+to stop early. The MuJoCo window supports mouse camera interaction.
 
-Use this single root environment for project code and simulation. `uv run` selects it automatically, so shell activation is unnecessary. Running `uv sync` inside the submodule would create a separate environment using RoboLab's upstream configuration.
-
-The root `uv.lock` records the project dependency resolution. Commit it alongside changes to `pyproject.toml`. Use `uv sync --locked` to require that exact resolution on subsequent installs. See [uv's project guide](https://docs.astral.sh/uv/guides/projects/) for the environment workflow.
-
-### Verify the installation
-
-Check the Python version and installed package metadata:
+To produce a frame without an interactive viewer:
 
 ```bash
-uv run python --version
-uv run python -c 'from importlib.metadata import version; print({p: version(p) for p in ("robolab", "isaaclab", "isaacsim")})'
+uv run python scripts/render_frame.py
 ```
 
-For an end-to-end simulation check, run an episode with random actions:
+Generated output: `outputs/panda_pickplace.png`. The script creates this folder;
+it is ignored by Git and can be deleted and regenerated with the command above.
 
-```bash
-uv run python third_party/RoboLab/examples/run_empty.py --task BananaInBowlTask --headless
-```
+No activation is needed. Python 3.11 is selected by `.python-version`; the first
+sync can download it if necessary. If uv's default cache is unwritable, add
+`--cache-dir /private/tmp/cap5415-uv-cache` immediately after `uv`.
 
-Isaac Sim requires acceptance of the NVIDIA Omniverse EULA. Follow the first-run prompt, or, after reviewing and accepting its terms, set `OMNI_KIT_ACCEPT_EULA=Y` in your shell before running headlessly.
+## Files and APIs
 
-## Repository layout
+- `pyproject.toml` pins robosuite 1.5.2 and MuJoCo 3.3.7; `uv.lock` records all
+  dependency versions. `.venv/` is local and ignored by Git.
+- `scripts/viewer.py` only launches the official random-action demo through `mjpython`.
+  It supplies uv Python's library directory using `sysconfig` to fix the
+  observed `libpython3.11.dylib` lookup failure. It defines no environment or
+  robot control logic.
+- `scripts/render_frame.py` uses documented `suite.make`, `env.reset`, `env.step`, and
+  `env.close` APIs with the built-in `PickPlace` and `Panda`. It runs 20 zero-action
+  simulation steps, checks finite joint positions and a nonblank RGB observation,
+  then writes a PNG using Pillow. The default OpenGL image is flipped vertically
+  for conventional PNG orientation. It adds no custom task, policy, or perception.
 
-```text
-.
-├── README.md
-├── pyproject.toml         # Python 3.12 and RoboLab / Isaac Sim 6 dependencies
-├── uv.lock                # Resolved project dependencies
-├── src/                  # Project code
-└── third_party/
-    └── RoboLab/           # Upstream Git submodule; editable dependency
-```
+**robosuite** provides the Panda model, objects, bins, PickPlace task, default
+controller, action/observation interface, and demo. **MuJoCo** supplies the physics
+engine, collision/contact simulation, rendering, native viewer, and `mjpython`
+launcher. Pillow only saves the image.
 
-For tasks, policies, assets, and evaluation examples, see the [RoboLab README](third_party/RoboLab/README.md) and [documentation](third_party/RoboLab/docs/README.md).
+## Verified locally
+
+On native arm64 macOS 27.0.1 with Python 3.11.14:
+
+- Both packages imported successfully.
+- The official random-action demo instantiated Panda PickPlace, created a
+  `MuJoCo : base` window, and completed its run. Automated window screenshot
+  inspection timed out, so visual viewer interaction was not verified.
+- The offscreen script exited successfully after 20 steps and produced a
+  visually inspected 960×720 RGB PNG showing Panda, all four objects, and bins.
+- Rendering used the macOS CGL backend selected by robosuite; no Linux rendering
+  environment variables were set.
+
+The initial unconstrained install selected MuJoCo 4.0.1, which failed during
+robosuite's Panda joint-reference setup. Pinning 3.3.7 resolved that failure.
+Private-macro, optional `robosuite_models`, and GR1 whole-body IK warnings are
+emitted by robosuite but do not prevent this Panda test.
+
+The automation sandbox blocked native window-server access: the viewer aborted
+and an offscreen attempt stalled there. Both were rerun outside that sandbox;
+run the commands in a normal macOS terminal. macOS itself supports this viewer.
+
+Official references: [installation](https://robosuite.ai/docs/installation.html),
+[basic APIs](https://robosuite.ai/docs/basicusage.html),
+[demo source](https://github.com/ARISE-Initiative/robosuite/blob/v1.5.2/robosuite/demos/demo_random_action.py),
+[MuJoCo Python/viewer](https://mujoco.readthedocs.io/en/stable/python.html).
+
+This milestone stops at local installation, an existing environment, and rendering.
