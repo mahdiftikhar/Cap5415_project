@@ -1,0 +1,111 @@
+"""Check demo failures and cleanup without requiring a simulator or window."""
+
+import os
+import runpy
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import numpy as np
+
+from toys import viewer
+
+
+class RenderFrameTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.suite = SimpleNamespace(make=Mock())
+        script = Path(__file__).resolve().parents[1] / "toys" / "render_frame.py"
+        with patch.dict(sys.modules, {"robosuite": self.suite}):
+            self.main = runpy.run_path(str(script))["main"]
+
+        self.suite.make.assert_not_called()
+        self.environment = self.suite.make.return_value
+        self.environment.action_dim = 7
+        self.environment.sim.data.qpos = np.zeros(7)
+        self.environment.step.return_value = (
+            {"agentview_image": np.zeros((720, 960, 3), dtype=np.uint8)},
+            0,
+            False,
+            {},
+        )
+
+    def test_invalid_simulator_outputs_fail_and_close(self) -> None:
+        cases = [
+            (np.array([np.nan]), np.zeros((720, 960, 3)), "joint positions"),
+            (np.zeros(7), np.zeros((720, 960, 3)), "camera frame"),
+            (np.zeros(7), np.zeros((10, 10, 3)), "camera frame"),
+        ]
+        for joint_positions, frame, message in cases:
+            with self.subTest(message=message, shape=frame.shape):
+                self.environment.reset_mock()
+                self.environment.sim.data.qpos = joint_positions
+                self.environment.step.return_value = (
+                    {"agentview_image": frame},
+                    0,
+                    False,
+                    {},
+                )
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.main()
+
+                self.assertEqual(self.environment.step.call_count, 20)
+                self.environment.close.assert_called_once()
+
+    def test_reset_failure_propagates_and_closes(self) -> None:
+        self.environment.reset.side_effect = RuntimeError("reset failed")
+        with self.assertRaisesRegex(RuntimeError, "reset failed"):
+            self.main()
+
+        self.environment.close.assert_called_once()
+
+
+class ViewerTests(unittest.TestCase):
+    def test_missing_launcher_does_not_change_process_state(self) -> None:
+        original_arguments = sys.argv[:]
+        original_environment = os.environ.copy()
+        with (
+            patch.object(viewer.shutil, "which", return_value=None),
+            self.assertRaisesRegex(FileNotFoundError, "uv sync --locked"),
+        ):
+            viewer.main()
+
+        self.assertEqual(sys.argv, original_arguments)
+        self.assertEqual(dict(os.environ), original_environment)
+
+    def test_missing_library_directory_fails_before_launch(self) -> None:
+        with (
+            patch.object(viewer.shutil, "which", return_value="/demo/mjpython"),
+            patch.object(viewer.sysconfig, "get_config_var", return_value=None),
+            patch.object(viewer.runpy, "run_path") as launch,
+            self.assertRaisesRegex(RuntimeError, "LIBDIR"),
+        ):
+            viewer.main()
+
+        launch.assert_not_called()
+
+    def test_handoff_preserves_existing_library_paths(self) -> None:
+        with (
+            patch.object(viewer.shutil, "which", return_value="/demo/mjpython"),
+            patch.object(
+                viewer.sysconfig, "get_config_var", return_value="/python/lib"
+            ),
+            patch.object(viewer.runpy, "run_path") as launch,
+            patch.dict(os.environ, {"DYLD_FALLBACK_LIBRARY_PATH": "/existing/lib"}),
+            patch.object(sys, "argv", ["viewer.py"]),
+        ):
+            viewer.main()
+
+            self.assertEqual(
+                os.environ["DYLD_FALLBACK_LIBRARY_PATH"],
+                os.pathsep.join(["/python/lib", "/existing/lib"]),
+            )
+            self.assertEqual(
+                sys.argv, ["mjpython", "-m", "robosuite.demos.demo_random_action"]
+            )
+            launch.assert_called_once_with("/demo/mjpython", run_name="__main__")
+
+
+if __name__ == "__main__":
+    unittest.main()

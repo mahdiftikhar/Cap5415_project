@@ -30,7 +30,7 @@
   rendering checks. The frame gives reproducible visual evidence. Dependency
   upgrades require rerunning those checks; viewer interaction remains unverified.
 - Evidence: [Observed failures and successful checks](WORK_LOG.md),
-  [render script](../scripts/render_frame.py). Regenerate the frame with the
+  [render script](../toys/render_frame.py). Regenerate the frame with the
   command in the README; generated output is local and ignored by Git.
 
 ## D003 — Keep current instructions, work history, and decisions in Git
@@ -60,4 +60,4 @@
 - Alternatives considered: Retain the frame in a tracked `artifacts/` folder.
 - Reason and consequences: Makes disposable output explicit and keeps it out of
   source control. Teammates generate their own frames using the documented script.
-- Evidence: [Output-folder change](WORK_LOG.md), [render script](../scripts/render_frame.py).
+- Evidence: [Output-folder change](WORK_LOG.md), [render script](../toys/render_frame.py).

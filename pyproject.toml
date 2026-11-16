@@ -1,35 +1,18 @@
 [project]
 name = "cap5415-project"
 version = "0.1.0"
-description = "Add your description here"
+description = "Local Panda PickPlace smoke test on Apple Silicon"
 readme = "README.md"
-authors = [
-    { name = "mahdiftikhar", email = "mahd.iftikhar@gmail.com" }
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "robosuite==1.5.2",
+    "pillow",
+    "mujoco==3.3.7",
 ]
-requires-python = ">=3.12,<3.13"
-dependencies = ["robolab[isaac60]"]
 
-# Keep simulator resolution aligned with the pinned RoboLab submodule.
-# uv reads these settings from the root project, not from path dependencies.
 [tool.uv]
-environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
-prerelease = "allow"
-index-strategy = "unsafe-best-match"
-constraint-dependencies = ["warp-lang != 1.13.0.dev20260418"]
+package = false
 
-[tool.uv.extra-build-dependencies]
-flatdict = ["setuptools<81", "wheel"]
-
-[[tool.uv.index]]
-name = "pytorch-cu128"
-url = "https://download.pytorch.org/whl/cu128"
-explicit = true
-
-[[tool.uv.index]]
-name = "nvidia"
-url = "https://pypi.nvidia.com"
-
-[tool.uv.sources]
-robolab = { path = "third_party/RoboLab", editable = true }
-torch = { index = "pytorch-cu128" }
-torchvision = { index = "pytorch-cu128" }
+[tool.ruff]
+extend-exclude = ["third_party"]
+force-exclude = true

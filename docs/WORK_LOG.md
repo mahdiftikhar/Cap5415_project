@@ -15,7 +15,7 @@ They describe local observations, not results from every group member's machine.
   demo completed its run. Automated window screenshot inspection timed out;
   visual interaction was not verified.
 - The viewer launcher needed uv Python's library directory to resolve
-  `libpython3.11.dylib`; [the launcher](../scripts/viewer.py) supplies it.
+  `libpython3.11.dylib`; [the launcher](../toys/viewer.py) supplies it.
 - Offscreen rendering completed 20 zero-action steps, checked finite joint
   positions and a nonblank image, and saved a visually inspected 960×720
   frame (originally `artifacts/panda_pickplace.png`; now regenerated under
@@ -62,3 +62,41 @@ They describe local observations, not results from every group member's machine.
   deleted and recreated with `uv run python scripts/render_frame.py`.
 - Verified the destination and Git ignore rule; `git diff --check` passed.
   Simulation behavior was unchanged and was not rerun for this path-only change.
+
+## 2026-11-15 — Moved installation demos to toys
+
+- Moved `scripts/viewer.py` and `scripts/render_frame.py` to `toys/` to make
+  their role as installation demos and smoke checks explicit. Reserve `scripts/`
+  for purposeful project utilities when needed.
+- Updated current commands and file links. Earlier commands above retain their
+  historical paths; use `uv run python toys/viewer.py` and
+  `uv run python toys/render_frame.py` now.
+- Checked Python syntax, relative documentation links, and `git diff --check`.
+  This was a directory rename; simulation behavior was not changed or rerun.
+
+## 2026-11-15 — Reviewed demos against global Python guidance
+
+- Reviewed both project scripts, dependencies, and current documentation against
+  `~/.codex/PYTHON_STYLE.md`. Kept the existing root environment and small demo
+  layout; no third-party code was changed.
+- Added guarded `main()` entry points, replaced simulator-output assertions with
+  explicit runtime errors, and retained `finally` cleanup. The viewer now reports
+  missing launcher/library configuration explicitly and preserves existing
+  fallback library paths.
+- `uv --cache-dir /private/tmp/cap5415-uv-cache sync --locked` passed.
+  `uv --cache-dir /private/tmp/cap5415-uv-cache run python -m unittest discover -s tests -v`
+  and the same command with `python -O` each passed five tests, including
+  invalid output and cleanup cases. See [focused tests](../tests/test_demos.py).
+- `uv --cache-dir /private/tmp/cap5415-uv-cache run python toys/render_frame.py`
+  stalled at macOS window-server access in the sandbox; that process was stopped.
+  Rerunning with desktop access exited successfully after 20 steps and saved
+  `outputs/panda_pickplace.png`. This review did not visually inspect the PNG.
+- `uv --cache-dir /private/tmp/cap5415-uv-cache run python toys/viewer.py`, with
+  desktop access and selections **6: PickPlace**, **5: Panda**, reached the official
+  demo loop. Ctrl+C stopped it with `KeyboardInterrupt` in the loop's frame-rate
+  sleep. Visual viewer interaction remains unverified.
+- The uv tool runner could not fetch Ruff because DNS was unavailable. Used the
+  cached Ruff 0.17.5 executable at
+  `/private/tmp/cap5415-uv-cache/archive-v0/bTXAYEiO7j2jm4co/bin/ruff` for formatting,
+  `check .`, and `format --check .`; both final checks passed.
+  `git diff --check` also passed. No type checker is configured in this project.

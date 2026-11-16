@@ -5,7 +5,8 @@ reusable in the final report. Keep entries concise and grounded in evidence.
 
 | File | What belongs here | When to update |
 | --- | --- | --- |
-| [Project README](../README.md) | Current setup, commands, APIs, and limitations | When current behavior or setup changes |
+| [Project README](../README.md) | Project purpose, status, and quick-start commands | When current behavior or setup changes |
+| [Local setup notes](LOCAL_SETUP.md) | APIs, compatibility details, and known limitations | When setup findings change |
 | [Work log](WORK_LOG.md) | What we did, tested, and observed | After meaningful work or an experiment |
 | [Decision log](DECISIONS.md) | What we chose and why | When a consequential choice is made or revised |
 | `outputs/` (ignored by Git) | Generated frames and reproducible results | Regenerate locally using documented commands |

@@ -17,8 +17,10 @@ Do not start custom tasks, perception, or robot policies unless requested.
 
 ## Repository and tools
 
-- `scripts/viewer.py`: launches robosuite's official random-action demo.
-- `scripts/render_frame.py`: minimal smoke test and PNG generation.
+- `toys/`: exploratory demos and installation checks. Reserve `scripts/` for
+  project utilities with a defined operational purpose.
+- `toys/viewer.py`: launches robosuite's official random-action demo.
+- `toys/render_frame.py`: minimal smoke test and PNG generation.
 - `outputs/`: generated simulator frames and other reproducible results; ignored
   by Git. Keep required input assets separate from generated output.
 - `src/`: reserved for project implementation as later milestones need it.
@@ -35,7 +37,7 @@ Run from the repository root:
 
 ```bash
 uv sync --locked
-uv run python scripts/render_frame.py
+uv run python toys/render_frame.py
 uvx ruff check .
 uvx ruff format --check .
 git diff --check
@@ -49,7 +51,7 @@ The render smoke test should complete 20 steps and save
 `outputs/panda_pickplace.png`. On macOS, rendering needs window-server access;
 the automation sandbox has previously blocked it. Distinguish an environment
 restriction from a simulator failure. For viewer changes, run
-`uv run python scripts/viewer.py`, select PickPlace and Panda, and report exactly
+`uv run python toys/viewer.py`, select PickPlace and Panda, and report exactly
 what was observed. A window being created does not prove visual interaction.
 
 ## Documentation is part of the change
@@ -69,6 +71,27 @@ what was observed. A window being created does not prove visual interaction.
   Use relative links to files. Let Git retain detailed edit history.
 - Preserve historical entries. Correct errors explicitly and supersede old
   decisions with a linked new entry rather than silently rewriting the history.
+
+## Commit messages
+
+When asked to commit, start the subject with a type in parentheses, followed by
+a concise description of the change:
+
+- `(docs)` — documentation and repository guidance.
+- `(exp-N)` — experiment work, where N is the experiment number documented in
+  the work log. Use an existing number for related work; do not invent one.
+- `(feat)` — new functionality.
+- `(bug-fix)` — correction of broken behavior.
+- `(cleanup)` — refactoring, formatting, or removal of unused code without
+  changing behavior.
+- `(chore)` — dependencies, tooling, and routine repository maintenance.
+- `(test)` — test additions or changes.
+
+Examples: `(docs) Add team documentation workflow` and
+`(bug-fix) Resolve viewer Python library lookup`.
+Choose the type matching the commit's primary purpose. Keep unrelated changes
+in separate commits. This convention does not authorize committing without a
+user request.
 
 ## Completion reports
 
