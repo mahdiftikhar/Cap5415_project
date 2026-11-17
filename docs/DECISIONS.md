@@ -61,3 +61,22 @@
 - Reason and consequences: Makes disposable output explicit and keeps it out of
   source control. Teammates generate their own frames using the documented script.
 - Evidence: [Output-folder change](WORK_LOG.md), [render script](../toys/render_frame.py).
+
+## D005 — Direct object state editing with the robot pose fixed
+
+- Date: 2026-11-16
+- Status: Adopted
+- Context: The displacement experiment must move one existing object, settle it,
+  and capture before/after observations without robot movement or new dependencies.
+- Decision: Edit the can's free-joint position using robosuite's MuJoCo bindings,
+  preserve orientation, clear object velocity, and run object physics. Restore
+  arm/gripper joint coordinates and zero their velocities after every physics
+  step; validate settling by pose stability over a time window and floor contact.
+- Alternatives considered: Robot actions/grasping exceed this step. Zero-action
+  control can still move the robot slightly. Uncontrolled physics lets it fall.
+  An instantaneous velocity threshold rejected persistent mesh-contact jitter.
+- Reason and consequences: A single script suffices. The robot is constrained
+  for this experiment, so this does not demonstrate robot control or fully free
+  robot dynamics. Direct rendering avoids stale observations after state edits.
+- Evidence: [Displacement experiment and checks](WORK_LOG.md),
+  [script](../toys/displace_object.py), [usage](LOCAL_SETUP.md#object-displacement).

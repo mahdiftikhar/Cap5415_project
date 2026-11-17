@@ -62,6 +62,31 @@ class RenderFrameTests(unittest.TestCase):
 
 
 class ViewerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(patch.object(sys, "argv", ["viewer.py"]))
+
+    def test_displacement_handoff_uses_interactive_script(self) -> None:
+        for camera_flags in ([], ["--egocentric"]):
+            with (
+                self.subTest(camera_flags=camera_flags),
+                patch.object(viewer.shutil, "which", return_value="/demo/mjpython"),
+                patch.object(
+                    viewer.sysconfig, "get_config_var", return_value="/python/lib"
+                ),
+                patch.object(viewer.runpy, "run_path") as launch,
+                patch.dict(os.environ),
+                patch.object(sys, "argv", ["viewer.py", "--displace", *camera_flags]),
+            ):
+                viewer.main()
+
+                script = Path(viewer.__file__).with_name("displace_object.py").resolve()
+                self.assertEqual(
+                    sys.argv, ["mjpython", str(script), "--interactive", *camera_flags]
+                )
+                if sys.platform == "darwin":
+                    self.assertEqual(os.environ["MUJOCO_GL"], "cgl")
+                launch.assert_called_once_with("/demo/mjpython", run_name="__main__")
+
     def test_missing_launcher_does_not_change_process_state(self) -> None:
         original_arguments = sys.argv[:]
         original_environment = os.environ.copy()
@@ -73,6 +98,19 @@ class ViewerTests(unittest.TestCase):
 
         self.assertEqual(sys.argv, original_arguments)
         self.assertEqual(dict(os.environ), original_environment)
+
+    def test_side_by_side_handoff_uses_main_thread(self) -> None:
+        with (
+            patch.object(viewer.shutil, "which") as find_mjpython,
+            patch.object(viewer.runpy, "run_path") as launch,
+            patch.object(sys, "argv", ["viewer.py", "--displace", "--side-by-side"]),
+        ):
+            viewer.main()
+
+            script = Path(viewer.__file__).with_name("displace_object.py").resolve()
+            self.assertEqual(sys.argv, [str(script), "--interactive", "--side-by-side"])
+            launch.assert_called_once_with(str(script), run_name="__main__")
+            find_mjpython.assert_not_called()
 
     def test_missing_library_directory_fails_before_launch(self) -> None:
         with (

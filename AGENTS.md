@@ -40,10 +40,12 @@ uv sync --locked
 uv run python toys/render_frame.py
 uvx ruff check .
 uvx ruff format --check .
+ty check
 git diff --check
 ```
 
-Ruff excludes `third_party/` for linting and formatting. If Ruff is already
+Ruff and ty exclude `third_party/` from project checks. If ty is not installed,
+use `uvx ty check`. If Ruff is already
 installed, `ruff` may replace `uvx ruff`. Use checks appropriate to the change;
 documentation-only edits do not require launching a simulation.
 

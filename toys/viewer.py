@@ -1,14 +1,44 @@
-"""Launch robosuite's unmodified demo using mjpython and uv's Python library."""
+"""Launch the robosuite demo or displacement viewer through macOS mjpython."""
 
+import argparse
 import os
 import runpy
 import shutil
 import sys
 import sysconfig
+from pathlib import Path
 
 
 def main() -> None:
-    """Hand off to the official interactive demo; use Ctrl+C to stop it."""
+    """Launch the selected viewer with uv's Python library directory available."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--displace",
+        action="store_true",
+        help="View the object displacement experiment",
+    )
+    camera_mode = parser.add_mutually_exclusive_group()
+    camera_mode.add_argument(
+        "--egocentric",
+        action="store_true",
+        help="Use the Panda wrist camera with --displace",
+    )
+    camera_mode.add_argument(
+        "--side-by-side",
+        action="store_true",
+        help="Show external and wrist views together with --displace",
+    )
+    arguments = parser.parse_args()
+    if arguments.egocentric and not arguments.displace:
+        parser.error("--egocentric requires --displace")
+    if arguments.side_by_side and not arguments.displace:
+        parser.error("--side-by-side requires --displace")
+    if arguments.side_by_side:
+        # GLFW creates the visible window on Python's main thread on macOS.
+        script = Path(__file__).with_name("displace_object.py").resolve()
+        sys.argv = [str(script), "--interactive", "--side-by-side"]
+        runpy.run_path(str(script), run_name="__main__")
+        return
     mjpython_path = shutil.which("mjpython")
     if mjpython_path is None:
         raise FileNotFoundError("mjpython not found; run uv sync --locked first")
@@ -25,6 +55,14 @@ def main() -> None:
     os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = os.pathsep.join(fallback_paths)
 
     sys.argv = ["mjpython", "-m", "robosuite.demos.demo_random_action"]
+    if arguments.displace:
+        # Native offscreen CGL can coexist with the macOS viewer UI thread.
+        if sys.platform == "darwin":
+            os.environ["MUJOCO_GL"] = "cgl"
+        script = Path(__file__).with_name("displace_object.py").resolve()
+        sys.argv = ["mjpython", str(script), "--interactive"]
+        if arguments.egocentric:
+            sys.argv.append("--egocentric")
     runpy.run_path(mjpython_path, run_name="__main__")
 
 
