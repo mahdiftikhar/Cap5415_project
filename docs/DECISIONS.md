@@ -80,3 +80,54 @@
   robot dynamics. Direct rendering avoids stale observations after state edits.
 - Evidence: [Displacement experiment and checks](WORK_LOG.md),
   [script](../toys/displace_object.py), [usage](LOCAL_SETUP.md#object-displacement).
+
+## D006 — Canonical tabletop trajectories with separate camera observations
+
+- Date: 2026-11-17
+- Status: Adopted
+- Context: The first dataset milestone needs exactly three reconstructible
+  objects and reproducible displacement events, without perception or manipulation.
+  Existing PickPlace toys use four mesh objects and bins.
+- Decision: Install `src/object_restore` through the root uv project. Assemble a
+  standard robosuite table/Panda with three colored primitive boxes using a small
+  scene adapter. Persist versioned scene/pose/keyframe JSON with deterministic
+  per-index seeds, software/configuration provenance, and SHA-256 manifests.
+  Prescribe all object poses and robot joints on each physics tick; keep optional
+  RGB-D/cache/video output separate. Use standard-library TOML for configuration,
+  argparse for CLI, and existing system ffmpeg for optional MP4 encoding.
+- Alternatives considered: Reuse PickPlace unchanged (wrong object count/arena);
+  uncontrolled dynamic pushes (unneeded contact/settling variability); image-only
+  datasets (cannot reconstruct trajectories); YAML/video Python dependencies
+  (unnecessary for this milestone); full simulator snapshots (redundant here).
+- Reason and consequences: Explicit trajectories can be replayed without random
+  state or stored pixels. Pinning guarantees scripted poses but does not represent
+  unconstrained dynamics or realistic pushes. New generator behavior needs a new
+  version; finalized and interrupted output directories are never overwritten.
+  Replay checks simulator versions and contacts. Physics/rendering bit identity
+  across versions or hardware is not promised. Future vision methods receive
+  only observations/calibration; the test oracle remains in evaluation and is
+  explicitly labeled as using privileged ground truth.
+- Evidence: [Dataset contract](DATASET.md), [package](../src/object_restore/),
+  [configuration](../configs/dataset.toml), and [validation work log](WORK_LOG.md).
+  This extends the project scope; D005 still describes the preserved toy experiment.
+
+## D007 — Allow explicit replacement of derived observation captures
+
+- Date: 2026-11-17
+- Status: Adopted
+- Context: Repeated replay capture was cumbersome when existing directories were
+  always refused; the user explicitly requested overwrite ability.
+- Decision: Add `replay --render --overwrite` to replace recognized capture
+  artifacts in the selected observation directory. Preserve unrelated files and
+  nested camera captures. Mark the cache incomplete before removal and retain
+  that marker if recapture fails. Dataset generation remains immutable.
+- Alternatives considered: Require a fresh path every time; silently replace
+  captures by default; recursively delete the entire output directory.
+- Reason and consequences: Explicit replacement supports repeated experiments
+  without stale frames, depth, or video from previous runs. Prior capture files
+  are removed before recording, so a failed recapture does not preserve the old
+  sequence. Canonical datasets, unrecognized directories, and symlink outputs
+  are refused. This supersedes D006's exclusive-output behavior only for derived
+  observations when the flag is supplied.
+- Evidence: [Capture implementation](../src/object_restore/observations/camera.py),
+  [CLI usage](DATASET.md#replay-and-observations), [tests](../tests/test_observations.py).

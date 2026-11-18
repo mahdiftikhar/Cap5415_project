@@ -19,9 +19,10 @@ wheels = [
 [[package]]
 name = "cap5415-project"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "mujoco" },
+    { name = "numpy" },
     { name = "pillow" },
     { name = "robosuite" },
 ]
@@ -29,6 +30,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "mujoco", specifier = "==3.3.7" },
+    { name = "numpy", specifier = ">=1.26.4" },
     { name = "pillow" },
     { name = "robosuite", specifier = "==1.5.2" },
 ]

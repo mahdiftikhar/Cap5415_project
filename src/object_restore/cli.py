@@ -1,0 +1,133 @@
+"""Small argparse entry points; generation is always an explicit operation."""
+
+import argparse
+from dataclasses import asdict, replace
+from pathlib import Path
+
+from object_restore.episodes.generator import (
+    GeneratorConfig,
+    generate_dataset,
+    load_dataset,
+    regenerate_episode,
+)
+from object_restore.episodes.schema import Episode, canonical_json
+from object_restore.evaluation.evaluator import (
+    evaluate,
+    load_predictions,
+    write_oracle_predictions,
+)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    generate = commands.add_parser("generate")
+    generate.add_argument("--config", type=Path, default=Path("configs/dataset.toml"))
+    generate.add_argument("--count", type=int)
+    generate.add_argument("--output", type=Path)
+    regenerate = commands.add_parser(
+        "regenerate", help="Verify and reproduce one episode specification"
+    )
+    regenerate.add_argument("--episode", type=Path, required=True)
+    regenerate.add_argument("--output", type=Path, required=True)
+    play = commands.add_parser("replay")
+    play.add_argument("--episode", type=Path, required=True)
+    play.add_argument(
+        "--render", action="store_true", help="Capture frames and MP4; no live viewer"
+    )
+    play.add_argument("--depth", action="store_true")
+    play.add_argument(
+        "--egocentric",
+        action="store_true",
+        help="Capture Panda wrist camera with a 100-degree vertical field of view",
+    )
+    play.add_argument("--no-video", action="store_true")
+    play.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Replace existing observation frames/video in the capture directory",
+    )
+    play.add_argument("--observation-hz", type=float)
+    play.add_argument("--output", type=Path)
+    oracle = commands.add_parser(
+        "oracle", help="Write TEST ORACLE ground-truth predictions"
+    )
+    oracle.add_argument("--dataset", type=Path, required=True)
+    oracle.add_argument("--output", type=Path, required=True)
+    evaluation = commands.add_parser("evaluate")
+    evaluation.add_argument("--dataset", type=Path, required=True)
+    evaluation.add_argument("--predictions", type=Path, required=True)
+    evaluation.add_argument("--tolerance-m", type=float, default=0.02)
+    evaluation.add_argument("--output", type=Path)
+    args = parser.parse_args(argv)
+
+    if args.command == "generate":
+        config = GeneratorConfig.load(args.config)
+        if args.count is not None:
+            config = replace(config, count=args.count)
+        if args.output is not None:
+            config = replace(config, output=str(args.output))
+        print(f"Finalized dataset: {generate_dataset(config)}")
+    elif args.command == "regenerate":
+        regenerate_episode(Episode.load(args.episode), args.output)
+        print(f"Regenerated and verified episode: {args.output}")
+    elif args.command == "replay":
+        from object_restore.episodes.replay import replay
+        from object_restore.observations.camera import ObservationWriter
+
+        if not args.render and (
+            args.depth
+            or args.output
+            or args.no_video
+            or args.egocentric
+            or args.overwrite
+        ):
+            parser.error(
+                "--depth, --output, --no-video, --egocentric, and --overwrite require --render"
+            )
+        episode = Episode.load(args.episode)
+        hz = (
+            args.observation_hz
+            if args.observation_hz is not None
+            else episode.generation_config["observation_hz"]
+        )
+        if args.render:
+            output = (
+                args.output
+                or Path("outputs/observations")
+                / args.episode.parent.name
+                / episode.episode_id
+            )
+            if args.egocentric and args.output is None:
+                output = output / "robot0_eye_in_hand"
+            with ObservationWriter(
+                output,
+                episode.camera,
+                hz,
+                depth=args.depth,
+                video=not args.no_video,
+                egocentric=args.egocentric,
+                overwrite=args.overwrite,
+            ) as writer:
+                result = replay(
+                    episode, render=True, observation_hz=hz, on_frame=writer.record
+                )
+            print(f"Observations: {output}")
+        else:
+            result = replay(episode, observation_hz=hz)
+        print(canonical_json(asdict(result)), end="")
+    elif args.command == "oracle":
+        write_oracle_predictions(load_dataset(args.dataset), args.output)
+        print(f"TEST ORACLE predictions: {args.output}")
+    else:
+        result = evaluate(
+            load_dataset(args.dataset),
+            load_predictions(args.predictions),
+            tolerance_m=args.tolerance_m,
+        )
+        serialized = canonical_json(result)
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            with args.output.open("x") as stream:
+                stream.write(serialized)
+        print(serialized, end="")

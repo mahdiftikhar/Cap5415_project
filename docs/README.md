@@ -7,6 +7,7 @@ reusable in the final report. Keep entries concise and grounded in evidence.
 | --- | --- | --- |
 | [Project README](../README.md) | Project purpose, status, and quick-start commands | When current behavior or setup changes |
 | [Local setup notes](LOCAL_SETUP.md) | APIs, compatibility details, and known limitations | When setup findings change |
+| [Dataset contract](DATASET.md) | Episode/observation formats, reproducibility, and benchmark interface | When dataset behavior changes |
 | [Work log](WORK_LOG.md) | What we did, tested, and observed | After meaningful work or an experiment |
 | [Decision log](DECISIONS.md) | What we chose and why | When a consequential choice is made or revised |
 | `outputs/` (ignored by Git) | Generated frames and reproducible results | Regenerate locally using documented commands |

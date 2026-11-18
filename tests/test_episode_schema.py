@@ -1,0 +1,155 @@
+"""Serialization, continuous geometry, deterministic generation, and publication."""
+
+import json
+import unittest
+from dataclasses import asdict, replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import numpy as np
+
+from object_restore.episodes.generator import (
+    GeneratorConfig,
+    episode_seed,
+    generate_dataset,
+    generate_episode,
+    load_dataset,
+    regenerate_episode,
+)
+from object_restore.episodes.schema import Episode, Keyframe, Pose
+
+
+class EpisodeTests(unittest.TestCase):
+    def setUp(self):
+        self.config = GeneratorConfig()
+        self.episode = generate_episode(self.config, 1, {"joint": 0.0}, {"test": "1"})
+
+    def test_roundtrip_and_exclusive_save(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "episode.json"
+            self.episode.save(path)
+            self.assertEqual(Episode.load(path), self.episode)
+            with self.assertRaises(FileExistsError):
+                self.episode.save(path)
+
+    def test_deterministic_seeds_and_episode_bytes(self):
+        repeated = generate_episode(self.config, 1, {"joint": 0.0}, {"test": "1"})
+        self.assertEqual(asdict(self.episode), asdict(repeated))
+        self.assertNotEqual(episode_seed(5415, 1), episode_seed(5415, 2))
+        for index in range(1, 101):
+            episode = generate_episode(self.config, index, {"joint": 0.0}, {})
+            episode.validate()
+            self.assertEqual(len(episode.objects), 3)
+            self.assertEqual(
+                sum(o.initial_pose != o.final_pose for o in episode.objects), 1
+            )
+
+    def test_invalid_poses_and_times_rejected(self):
+        invalid_poses = [
+            Pose([0, 0, float("nan")], [1, 0, 0, 0]),
+            Pose([0, 0, 0.825], [2, 0, 0, 0]),
+            Pose([10, 0, 0.825], [1, 0, 0, 0]),
+        ]
+        for pose in invalid_poses:
+            objects = self.episode.objects.copy()
+            stationary_index = next(
+                i
+                for i, o in enumerate(objects)
+                if o.object_id != self.episode.moved_object_id
+            )
+            objects[stationary_index] = replace(
+                objects[stationary_index], initial_pose=pose, final_pose=pose
+            )
+            with self.subTest(pose=pose), self.assertRaises(ValueError):
+                replace(self.episode, objects=objects).validate()
+        for time in (0, -1, float("nan"), self.episode.duration_s + 1):
+            frames = self.episode.trajectory.copy()
+            frames[1] = replace(frames[1], time_s=time)
+            with self.subTest(time=time), self.assertRaises(ValueError):
+                replace(self.episode, trajectory=frames).validate()
+        with self.assertRaisesRegex(ValueError, "endpoints"):
+            replace(
+                self.episode,
+                trajectory=[
+                    *self.episode.trajectory[:-1],
+                    Keyframe(self.episode.duration_s, self.episode.trajectory[0].pose),
+                ],
+            ).validate()
+
+    def test_continuous_path_collision_rejected(self):
+        poses = [
+            Pose([x, y, 0.825], [1, 0, 0, 0])
+            for x, y in ((-0.2, 0), (0, 0), (0, 0.2), (0.2, 0))
+        ]
+        moving, stationary, other = self.episode.objects
+        objects = [
+            replace(moving, initial_pose=poses[0], final_pose=poses[3]),
+            replace(stationary, initial_pose=poses[1], final_pose=poses[1]),
+            replace(other, initial_pose=poses[2], final_pose=poses[2]),
+        ]
+        frames = [
+            Keyframe(0, poses[0]),
+            Keyframe(1, poses[0]),
+            Keyframe(3, poses[3]),
+            Keyframe(4, poses[3]),
+        ]
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            replace(
+                self.episode,
+                objects=objects,
+                moved_object_id=moving.object_id,
+                trajectory=frames,
+            ).validate()
+
+    def test_config_boundaries(self):
+        for changes in (
+            {"count": 0},
+            {"master_seed": -1},
+            {"version": 2},
+            {"movement_s": float("inf")},
+            {"movement_s": 0.003},
+            {"observation_hz": 501},
+        ):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                replace(self.config, **changes).validate()
+
+    def test_manifest_integrity_immutability_and_partial_rejection(self):
+        with TemporaryDirectory() as directory:
+            config = replace(
+                self.config, output=str(Path(directory) / "dataset"), count=2
+            )
+            output = generate_dataset(config)
+            episodes = load_dataset(output)
+            self.assertEqual(len(episodes), 2)
+            before = {p.name: p.read_bytes() for p in output.iterdir()}
+            with self.assertRaises(FileExistsError):
+                generate_dataset(config)
+            self.assertEqual(before, {p.name: p.read_bytes() for p in output.iterdir()})
+
+            manifest = json.loads((output / "manifest.json").read_text())
+            path = output / manifest["episodes"][0]["file"]
+            path.write_text(path.read_text() + " ")
+            with self.assertRaisesRegex(ValueError, "Checksum"):
+                load_dataset(output)
+            (output / "INCOMPLETE").touch()
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                load_dataset(output)
+
+    def test_generation_can_rebuild_episode_from_recorded_config(self):
+        repeated = generate_episode(
+            GeneratorConfig(**self.episode.generation_config),
+            1,
+            self.episode.robot_joints_rad,
+            self.episode.software,
+        )
+        self.assertEqual(self.episode, repeated)
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "regenerated.json"
+            regenerate_episode(self.episode, path)
+            self.assertEqual(Episode.load(path), self.episode)
+            with self.assertRaises(FileExistsError):
+                regenerate_episode(self.episode, path)
+        np.testing.assert_allclose(
+            self.episode.trajectory[0].pose.position,
+            self.episode.trajectory[1].pose.position,
+        )

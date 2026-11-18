@@ -3,9 +3,10 @@
 ## Goal and current scope
 
 CAP5415 group project: work incrementally toward detecting displaced objects
-and returning them with a robot arm. The current milestone is local robosuite /
-MuJoCo installation and a built-in Panda PickPlace demonstration on Apple Silicon.
-Do not start custom tasks, perception, or robot policies unless requested.
+and returning them with a robot arm. The current milestone is reproducible
+three-object tabletop episode generation/replay, optional camera observations,
+and evaluation on Apple Silicon. Do not start visual displacement detection,
+grasping, planning, or restoration unless requested.
 
 ## Start here
 
@@ -23,7 +24,9 @@ Do not start custom tasks, perception, or robot policies unless requested.
 - `toys/render_frame.py`: minimal smoke test and PNG generation.
 - `outputs/`: generated simulator frames and other reproducible results; ignored
   by Git. Keep required input assets separate from generated output.
-- `src/`: reserved for project implementation as later milestones need it.
+- `src/object_restore/`: episode package; see `docs/DATASET.md` for boundaries.
+- Finalized datasets are immutable. Generate into new output directories;
+  never overwrite episode files or clear an `INCOMPLETE` marker to fake completion.
 - `third_party/RoboLab/`: legacy submodule, not an active Python dependency.
   Do not edit or format third-party code as part of routine project work.
 - Use the root uv environment; do not create nested Python projects.
@@ -37,6 +40,7 @@ Run from the repository root:
 
 ```bash
 uv sync --locked
+uv run python -m unittest discover -s tests -v
 uv run python toys/render_frame.py
 uvx ruff check .
 uvx ruff format --check .

@@ -337,3 +337,137 @@ They describe local observations, not results from every group member's machine.
   passed `check .` and `format --check .`; `ty check --output-format concise`
   and `git diff --check` passed. No viewer or offscreen rendering was launched
   for this change; visual interaction remains unverified in this review.
+
+## 2026-11-17 — Reproducible episode dataset milestone verified locally
+
+- Implemented an installable [src package](../src/object_restore/) with versioned
+  scene/pose/keyframe records, three colored tabletop boxes, deterministic seeds,
+  bounded clear-route sampling, immutable output publication, checksummed manifests,
+  independent scripted replay, camera-only RGB-D caches, a future prediction
+  protocol, and a clearly labeled test oracle/evaluator. Preserved every toy and
+  existing test. Added [TOML configuration](../configs/dataset.toml), updated the
+  README/current agent scope, and documented [contracts/limits](DATASET.md).
+- Environment recorded by the dataset: Python 3.11.14, robosuite 1.5.2,
+  MuJoCo 3.3.7, NumPy 1.26.4, `macOS-27.0.1-arm64-arm-64bit`.
+  An initial `uv --cache-dir /private/tmp/cap5415-uv-cache add numpy` attempt failed
+  on DNS/network access. `uv --cache-dir /private/tmp/cap5415-uv-cache add numpy --offline`
+  succeeded from cache, installed the editable package, and updated uv.lock.
+- Exact generation and integration commands:
+
+  ```bash
+  uv --cache-dir /private/tmp/cap5415-uv-cache sync --locked --offline
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m object_restore generate --config configs/dataset.toml --count 10
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m object_restore replay --episode outputs/datasets/dataset_001/episode_0001.json
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m object_restore replay --episode outputs/datasets/dataset_001/episode_0001.json --render --depth --output outputs/observations/dataset_001/episode_0001_desktop
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m object_restore regenerate --episode outputs/datasets/dataset_001/episode_0001.json --output outputs/regenerated/episode_0001.json
+  cmp outputs/datasets/dataset_001/episode_0001.json outputs/regenerated/episode_0001.json
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m object_restore oracle --dataset outputs/datasets/dataset_001 --output outputs/evaluations/dataset_001/oracle_predictions.json
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m object_restore evaluate --dataset outputs/datasets/dataset_001 --predictions outputs/evaluations/dataset_001/oracle_predictions.json --output outputs/evaluations/dataset_001/oracle_metrics.json
+  ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate,nb_frames -show_entries format=duration -of json outputs/observations/dataset_001/episode_0001_desktop/video.mp4
+  ```
+
+- Results: finalized [10 specifications and manifest](../outputs/datasets/dataset_001/manifest.json).
+  Repeating the exact generate command raised `FileExistsError`, preserving all
+  finalized files; automated tests also verified every byte remained unchanged.
+  Regenerated episode 1 matched byte-for-byte and by SHA-256.
+  [Oracle evaluation](../outputs/evaluations/dataset_001/oracle_metrics.json)
+  covered all 10: identity accuracy/success rate 1.0 and both mean position errors
+  0.0 m. This verifies evaluation plumbing, not any vision capability.
+- An initial sandboxed replay with `--render --depth` and the default output path
+  hung after macOS window-server/Cocoa connection errors. Terminated that process;
+  the failed cache retains `INCOMPLETE`. Retried with desktop access and the
+  explicit `_desktop` output shown above: rendered 61 RGB PNGs and positive finite
+  metric depth arrays, plus a 640×480 H.264 MP4 at 15 FPS, 4.066667 s including
+  the endpoint frame. Inspected RGB frames at 0 and 3 s: the red box moved while
+  green/blue boxes and Panda stayed fixed. The [video](../outputs/observations/dataset_001/episode_0001_desktop/video.mp4)
+  and [calibration/timestamps](../outputs/observations/dataset_001/episode_0001_desktop/observations.json)
+  are ignored local artifacts.
+- A Python integration check loaded the checksummed saved dataset, called `replay`
+  on episodes 1/5/10, and loaded the pixel-only cache with `load_observations`.
+  All three replays completed 2,000 physics steps and approximately 4 s, with
+  maximum position error 0.0 m. All 61 depth maps were finite; timestamps span
+  0–4 s. RGB arrays at 0/1 s and 3/4 s were exactly equal, and the initial/final
+  images differed. The generated/regenerated SHA-256 values matched. Evidence:
+  [smoke-check results](../outputs/evaluations/dataset_001/smoke_checks.json).
+- Exact automated/static verification commands:
+
+  ```bash
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m unittest discover -s tests -v
+  /private/tmp/cap5415-uv-cache/archive-v0/bTXAYEiO7j2jm4co/bin/ruff check .
+  /private/tmp/cap5415-uv-cache/archive-v0/bTXAYEiO7j2jm4co/bin/ruff format --check .
+  ty check --output-format concise
+  git diff --check
+  ```
+
+  All 35 tests passed (17 preserved, 18 new). Coverage includes 100 seeded scene
+  samples, roundtrip/validation/clearance failures, immutable datasets and cache
+  publication, regeneration, real replay timing/robot/final poses, camera axes
+  and depth conversion, and metric boundary/error cases. Ruff lint/format, ty,
+  and diff whitespace checks passed. Initial Ruff findings were corrected;
+  ty's optional-depth test diagnostics were resolved with explicit assertions.
+- Limitations: replay constrains all object and robot poses after each physics
+  tick rather than simulating free pushes; version 1 supports upright boxes with
+  constant orientation and one straight-line displacement. Only the existing Mac
+  was tested; physics/rendering may differ across hardware/software. Replay rejects
+  mismatched robosuite/MuJoCo versions. No visual detector, grasping, planning, or
+  restoration was started. No commits, pushes, or branch changes were made.
+
+## 2026-11-17 — Captured an egocentric episode observation sequence
+
+- Added `replay --render --egocentric` to select Panda's existing
+  `robot0_eye_in_hand` mount with a 100° vertical FOV, matching the preserved toy.
+  The episode and robot trajectory are unchanged. Default wrist output is
+  separated beneath the episode's observation directory; explicit `--output`
+  retains its usual exclusive-directory behavior. Camera metadata now records
+  the selected name, and calibration reads the actual selected lens and pose.
+- Command (with macOS desktop rendering access):
+
+  ```bash
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m object_restore replay --episode outputs/datasets/dataset_001/episode_0001.json --render --depth --egocentric
+  ```
+
+- Result: 2,000 physics steps, 0.0 m maximum position error, and 61 RGB-D frames
+  at 640×480, 15 FPS, spanning 0–4 s. Inspected frames at 0/3 s: the displaced
+  red box changes position; the green/blue boxes stay fixed. The wrist housing
+  partly hides the red box at the start; it is fully visible in the later frame.
+  No camera mount/robot repositioning was introduced to hide this limitation.
+  [Video](../outputs/observations/dataset_001/episode_0001/robot0_eye_in_hand/video.mp4)
+  and [metadata](../outputs/observations/dataset_001/episode_0001/robot0_eye_in_hand/observations.json)
+  are local ignored artifacts. `ffprobe` confirmed 61 frames at 15 FPS/640×480.
+  A pixel-cache integration check verified positive finite depth, timestamp
+  endpoints, changed initial/final RGB, 100° intrinsic calibration, and all ten
+  original dataset checksums via `load_dataset`.
+- Verification: `uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m unittest discover -s tests -v`
+  passed all 36 tests, including the new wrist-selection/lens/world-calibration
+  regression. `ty check --output-format concise`, cached Ruff `check .` and
+  `format --check .`, and `git diff --check` passed. Existing external capture
+  paths and canonical episode validation remain unchanged.
+
+## 2026-11-17 — Added explicit observation capture overwrite
+
+- Added `replay --render --overwrite` at the user's request. It clears recognized
+  frame/depth/video/log/metadata files from an existing capture directory, while
+  preserving unrelated files and nested camera captures. Default exclusive
+  behavior remains available without the flag. Canonical dataset generation and
+  episode files remain protected. Recapture marks output `INCOMPLETE` before
+  removing old artifacts; failures leave the cache visibly incomplete.
+- Verified real replacement of the existing wrist RGB-D capture using desktop
+  rendering access:
+
+  ```bash
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m object_restore replay --episode outputs/datasets/dataset_001/episode_0001.json --render --depth --egocentric --overwrite
+  ffprobe -v error -show_entries stream=nb_frames -of json outputs/observations/dataset_001/episode_0001/robot0_eye_in_hand/video.mp4
+  ```
+
+  Replay completed 2,000 steps with 0.0 m maximum position error. The replaced
+  MP4 has 61 frames; `load_observations` loaded 61 records with no `INCOMPLETE`
+  marker, and `load_dataset` verified all ten original episode checksums.
+- `uv --cache-dir /private/tmp/cap5415-uv-cache run --offline python -m unittest discover -s tests -v`
+  passed all 38 tests. New tests cover shorter RGB-only replacement removing stale
+  frames/depth/video, preserving notes/nested captures, retrying incomplete
+  captures, and refusing datasets, unrelated directories, and symlink outputs.
+  The first new test's mock returned depth for an RGB-only request; corrected
+  the mock to match the capture contract before rerunning.
+- Cached Ruff `check .` / `format --check .`, `ty check --output-format concise`,
+  and `git diff --check` passed. Updated README and dataset usage. No commits or
+  branch changes were made.

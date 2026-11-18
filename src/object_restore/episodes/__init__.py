@@ -1,0 +1,1 @@
+"""Object restoration dataset components."""

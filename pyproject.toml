@@ -1,17 +1,22 @@
 [project]
 name = "cap5415-project"
 version = "0.1.0"
-description = "Local Panda PickPlace smoke test on Apple Silicon"
+description = "Reproducible tabletop object displacement episodes in robosuite"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "robosuite==1.5.2",
     "pillow",
     "mujoco==3.3.7",
+    "numpy>=1.26.4",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.ruff]
 extend-exclude = ["third_party"]
