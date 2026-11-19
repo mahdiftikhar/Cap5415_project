@@ -49,6 +49,30 @@ def main(argv: list[str] | None = None) -> None:
     )
     play.add_argument("--observation-hz", type=float)
     play.add_argument("--output", type=Path)
+    storm = commands.add_parser("storm", help="Simulate seeded tabletop wind gusts")
+    storm.add_argument("--episode", type=Path, required=True)
+    storm.add_argument("--seed", type=int, help="Defaults to the episode seed")
+    storm_mode = storm.add_mutually_exclusive_group()
+    storm_mode.add_argument(
+        "--mixed",
+        action="store_true",
+        help="Use a block, cylinder, and ball with aerodynamic drag",
+    )
+    storm_mode.add_argument(
+        "--gust-force-n",
+        type=float,
+        help="Override the peak force per object in newtons",
+    )
+    storm.add_argument(
+        "--wind-speed-m-s",
+        type=float,
+        help="Peak gust speed for --mixed (default: 14 m/s)",
+    )
+    storm.add_argument(
+        "--capture",
+        type=Path,
+        help="Save wrist-camera RGB-D and MP4 to a new directory",
+    )
     tracks = commands.add_parser("track", help="Visualize RGB detections and tracks")
     tracks.add_argument("--observations", type=Path, required=True)
     tracks.add_argument("--output", type=Path, required=True)
@@ -154,6 +178,37 @@ def main(argv: list[str] | None = None) -> None:
             print(f"Observations: {output}")
         else:
             result = replay(episode, observation_hz=hz)
+        print(canonical_json(asdict(result)), end="")
+    elif args.command == "storm":
+        from object_restore.observations.camera import ObservationWriter
+        from object_restore.simulation.storm import simulate_storm
+
+        if args.wind_speed_m_s is not None and not args.mixed:
+            parser.error("--wind-speed-m-s requires --mixed")
+        episode = Episode.load(args.episode)
+        hz = episode.generation_config["observation_hz"]
+        if args.capture:
+            with ObservationWriter(
+                args.capture, episode.camera, hz, depth=True, egocentric=True
+            ) as writer:
+                result = simulate_storm(
+                    episode,
+                    seed=args.seed,
+                    gust_force_n=args.gust_force_n,
+                    mixed=args.mixed,
+                    wind_speed_m_s=args.wind_speed_m_s,
+                    render=True,
+                    observation_hz=hz,
+                    on_frame=writer.record,
+                )
+        else:
+            result = simulate_storm(
+                episode,
+                seed=args.seed,
+                gust_force_n=args.gust_force_n,
+                mixed=args.mixed,
+                wind_speed_m_s=args.wind_speed_m_s,
+            )
         print(canonical_json(asdict(result)), end="")
     elif args.command == "track":
         from object_restore.perception.visualize import visualize_tracks
