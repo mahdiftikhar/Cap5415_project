@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 from robosuite.environments.manipulation.manipulation_env import ManipulationEnv
 from robosuite.models.arenas import TableArena
-from robosuite.models.objects import BoxObject
+from robosuite.models.objects import BallObject, BoxObject, CylinderObject
 from robosuite.models.tasks import ManipulationTask
 
 from object_restore.episodes.schema import Camera, Episode, ObjectSpec, Pose, Scene
@@ -43,7 +43,7 @@ DEFAULT_CAMERA = replace(
 
 
 class TabletopEnvironment(ManipulationEnv):
-    """A small scene adapter using robosuite's standard robot, table, and boxes."""
+    """A small scene adapter using robosuite's standard robot and primitives."""
 
     def __init__(
         self,
@@ -86,8 +86,13 @@ class TabletopEnvironment(ManipulationEnv):
             quat=camera.quaternion_wxyz,
             camera_attribs={"fovy": str(camera.fovy_deg)},
         )
+        primitive_types = {
+            "primitive:box": BoxObject,
+            "primitive:cylinder": CylinderObject,
+            "primitive:sphere": BallObject,
+        }
         self.objects = [
-            BoxObject(
+            primitive_types[obj.geometry](
                 name=obj.object_id,
                 size=obj.half_size_m,
                 rgba=obj.rgba,
@@ -116,11 +121,15 @@ class TabletopEnvironment(ManipulationEnv):
             pose = poses[obj.name]
             self.sim.data.set_joint_qpos(obj.joints[0], pose.position + pose.quaternion)
             self.sim.data.set_joint_qvel(obj.joints[0], np.zeros(6))
+        self.pin_robot(robot_joints)
+        self.sim.forward()
+
+    def pin_robot(self, robot_joints: dict[str, float]) -> None:
+        """Hold the robot in place without changing the free objects' state."""
         for name, value in robot_joints.items():
             self.sim.data.set_joint_qpos(name, value)
             self.sim.data.set_joint_qvel(name, 0.0)
         self.sim.data.ctrl[:] = 0
-        self.sim.forward()
 
     def object_poses(self) -> dict[str, Pose]:
         return {
