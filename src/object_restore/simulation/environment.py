@@ -86,7 +86,13 @@ class TabletopEnvironment(ManipulationEnv):
             quat=camera.quaternion_wxyz,
             camera_attribs={"fovy": str(camera.fovy_deg)},
         )
-        self.objects = [
+        self.objects = self._make_objects()
+        self.model = ManipulationTask(
+            mujoco_arena=arena, mujoco_robots=[robot], mujoco_objects=self.objects
+        )
+
+    def _make_objects(self):
+        return [
             BoxObject(
                 name=obj.object_id,
                 size=obj.half_size_m,
@@ -96,9 +102,6 @@ class TabletopEnvironment(ManipulationEnv):
             )
             for obj in self.object_specs
         ]
-        self.model = ManipulationTask(
-            mujoco_arena=arena, mujoco_robots=[robot], mujoco_objects=self.objects
-        )
 
     def reward(self, action=None) -> float:
         """The scripted scene is scored externally after manipulation."""

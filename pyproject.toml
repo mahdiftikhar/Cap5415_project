@@ -12,6 +12,14 @@ dependencies = [
     "opencv-python==4.11.0.86",
 ]
 
+[project.optional-dependencies]
+vision = [
+    "scipy>=1.12,<2",
+    "torch>=2.7,<3",
+    "torchvision>=0.22,<1",
+    "transformers>=4.57,<5",
+]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

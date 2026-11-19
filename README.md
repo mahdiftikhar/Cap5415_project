@@ -8,6 +8,10 @@ return it using positions estimated from RGB-D observations. The three-object
 tabletop dataset, perception, and restoration run in robosuite and MuJoCo on
 Apple Silicon.
 
+The [vision-guided planning experiment](docs/PLANNING.md) adds a can, lemon,
+and bread, pretrained object and grasp models, and collision-checked Panda
+motion. It runs separately from the cube baseline.
+
 ## Episode dataset
 
 Run from the repository root with Python 3.11 and uv:
@@ -58,7 +62,7 @@ This is scripted visual motion, not unconstrained manipulation physics.
 | `src/object_restore/simulation/environment.py` | Standard robosuite table, Panda, box construction, and simulator state |
 | `src/object_restore/episodes/` | Validated episode schema, deterministic generation, manifests, replay |
 | `src/object_restore/observations/camera.py` | Camera pixels, calibration, timestamps, cache, optional MP4 |
-| `src/object_restore/perception/base.py` | Pixel/calibration-to-prediction protocol only |
+| `src/object_restore/perception/` | RGB detection, tracking, visualization, and RGB-D displacement prediction |
 | `src/object_restore/simulation/restoration.py` | Panda pick-and-place and placement verification |
 | `src/object_restore/evaluation/evaluator.py` | Position errors, identity accuracy, tolerance success, test oracle |
 | `src/object_restore/cli.py` | Small argparse CLI, exposed through `python -m object_restore` |
@@ -79,6 +83,32 @@ Validation artifacts on this machine:
 [RGB-D metadata](outputs/observations/dataset_001/episode_0001_desktop/observations.json),
 [oracle metrics](outputs/evaluations/dataset_001/oracle_metrics.json).
 These ignored files must be generated locally after cloning.
+
+## Visualize detections and tracks
+
+Generate a dataset first, then capture and annotate an episode from the repository root:
+
+```bash
+uv run python -m object_restore replay \
+  --episode outputs/datasets/dataset_001/episode_0001.json --render --no-video \
+  --output outputs/observations/tracking_demo
+uv run python -m object_restore track \
+  --observations outputs/observations/tracking_demo \
+  --output outputs/perception/tracking_demo
+open outputs/perception/tracking_demo/tracks.mp4
+```
+
+The video shows segmentation overlays, bounding boxes, stable IDs, and recent
+center trails. The output directory also contains annotated PNGs and
+`tracks.json` with per-frame timestamps, colors, IDs, boxes, and centers in
+pixels. Add `--no-video` to `track` to use it without ffmpeg. Choose a new output
+directory for each run. Keep the original RGB PNGs in the observation cache.
+
+The detector selects the largest sufficiently sized connected region for each
+of red, green, and blue. The tracker associates by color because the dataset
+has one box of each color. Missing detections leave a gap in the visual trail
+and the ID is reused when the color reappears. Same-colored objects and similarly
+colored backgrounds can cause incorrect associations.
 
 ## Return a displaced cube
 

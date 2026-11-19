@@ -576,3 +576,40 @@ They describe local observations, not results from every group member's machine.
   `git diff --check` passed. The benchmark assumes known cube dimensions, a
   clear tabletop, and one displaced cube. It scores returned position. Yaw
   restoration and physical hardware remain outside the verified scope.
+
+## 2026-11-19 — Planned mixed-object restoration from pretrained RGB-D models
+
+- Implemented `plan-restore` on the vision-guided planning branch. Grounding
+  DINO and SAM 2 identify instances and produce depth-derived obstacle bounds.
+  A pretrained GG-CNN model proposes grasp centers and angles. The Panda
+  follows joint-space paths computed with inverse kinematics and collision
+  checks. A separate RGB-D observation verifies the released object.
+- Ran on Apple Silicon in the locked environment with CPU model inference.
+  [Setup and model revisions](PLANNING.md#setup).
+
+  ```bash
+  uv run --locked --extra vision python -m object_restore plan-restore --seed 5 --move can
+  uv run --locked --extra vision python -m object_restore plan-restore --seed 8 --move can
+  uv run --locked --extra vision python -m object_restore plan-restore --seed 5 --move lemon
+  uv run --locked --extra vision python -m object_restore plan-restore --seed 5 --move bread
+  uv run --locked --extra vision python -m object_restore plan-restore --seed 5 --clutter --capture outputs/planning/obstacle_demo
+  ```
+
+- All four mixed-object trials returned the selected object. Final placement
+  errors ranged from 4.15 to 11.28 mm. The largest neighboring shift was
+  0.74 mm. These four trials are a smoke test of the pipeline.
+  [Mixed-object metrics](../outputs/planning/mixed_object_results.json).
+- In the clutter trial, the direct carry edge was rejected and the planner
+  generated a nine-segment carry path around the cereal box. The can settled
+  8.74 mm from its original position and the largest neighboring shift was
+  0.48 mm. The video decoded without errors and showed the can carried around
+  the carton. [Clutter metrics](../outputs/planning/obstacle_result.json) and
+  [video](../outputs/planning/obstacle_demo/video.mp4).
+- Early trials measured the objects' initial drop to the table as placement and
+  neighbor error. Both reference and displaced views now use settled scenes.
+  In the first clutter attempt the projected masks merged the can and carton.
+  Separating the mask in tabletop coordinates recovered distinct components.
+  The current benchmark covers static clutter and known categories. GG-CNN
+  proposes top-down grasps and the evaluator scores position.
+- Locked uv sync, all 50 unit tests, Ruff lint and format checks, ty, and
+  `git diff --check` passed.

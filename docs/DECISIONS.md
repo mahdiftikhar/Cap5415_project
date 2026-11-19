@@ -189,3 +189,20 @@ in reach and scores position. It does not estimate or restore yaw.
 
 See the [controller](../src/object_restore/simulation/restoration.py) and
 [usage](../README.md#return-a-displaced-cube).
+
+## D011 — Separate perception, grasp prediction, and motion planning
+
+Adopted on 2026-11-19 for the mixed-object restoration experiment. Use
+Grounding DINO and SAM 2 for RGB-D instance localization, a pretrained
+GG-CNN depth model for grasp proposals, and joint-space path search against
+depth-derived collision proxies. The grasp proposal only gives a pose.
+The planner computes the individual robot motions and accounts for the
+object after it is picked up. Ground truth is available for physics and
+benchmark scoring.
+
+We considered training a full manipulation policy by interaction in
+simulation and running a pretrained 6-DoF grasp model. The modular approach
+lets the project measure each source of error. GG-CNN permits local CPU
+inference on the Apple Silicon setup and limits grasp angles to top-down yaw.
+Scene association assumes the supplied categories and conservative scene
+bounds. See [setup and evaluation](PLANNING.md).

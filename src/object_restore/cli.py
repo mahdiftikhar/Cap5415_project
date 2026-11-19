@@ -64,6 +64,30 @@ def main(argv: list[str] | None = None) -> None:
     restoration.add_argument("--episode", type=Path, required=True)
     restoration.add_argument("--predictions", type=Path, required=True)
     restoration.add_argument("--capture", type=Path, help="Save RGB frames and MP4")
+    planned = commands.add_parser(
+        "plan-restore",
+        help="Restore an object using pretrained vision and motion planning",
+    )
+    planned.add_argument("--models", type=Path, default=Path("outputs/planning/models"))
+    planned.add_argument("--seed", type=int, default=5)
+    planned.add_argument("--move", choices=("can", "lemon", "bread"), default="can")
+    planned.add_argument("--clutter", action="store_true", help="Add a tall cereal box")
+    planned.add_argument(
+        "--device",
+        choices=("auto", "mps", "cpu"),
+        default="auto",
+        help="Model device. Auto uses MPS when available, otherwise CPU",
+    )
+    planned_output = planned.add_mutually_exclusive_group()
+    planned_output.add_argument(
+        "--capture", type=Path, help="Save external camera frames and MP4"
+    )
+    planned_output.add_argument(
+        "--visualize",
+        type=Path,
+        metavar="VIDEO.mp4",
+        help="Save displacement, wrist-camera predictions, and the robot return as an MP4",
+    )
     oracle = commands.add_parser(
         "oracle", help="Write TEST ORACLE ground-truth predictions"
     )
@@ -162,6 +186,44 @@ def main(argv: list[str] | None = None) -> None:
             result = restore(episode, matches[0])
         print(canonical_json(asdict(result)), end="")
         if not result.success:
+            raise SystemExit(1)
+    elif args.command == "plan-restore":
+        from object_restore.observations.camera import ObservationWriter
+        from object_restore.planning.restore import CAPTURE_HZ, run_planned_trial
+        from object_restore.planning.scene import CAMERA
+
+        if args.visualize:
+            from object_restore.planning.visualization import open_trial_video
+
+            with open_trial_video(args.visualize, CAPTURE_HZ) as visualization:
+                result = run_planned_trial(
+                    args.models,
+                    args.seed,
+                    args.move,
+                    clutter=args.clutter,
+                    device=args.device,
+                    visualization=visualization,
+                )
+        elif args.capture:
+            with ObservationWriter(args.capture, CAMERA, CAPTURE_HZ) as writer:
+                result = run_planned_trial(
+                    args.models,
+                    args.seed,
+                    args.move,
+                    clutter=args.clutter,
+                    device=args.device,
+                    writer=writer,
+                )
+        else:
+            result = run_planned_trial(
+                args.models,
+                args.seed,
+                args.move,
+                clutter=args.clutter,
+                device=args.device,
+            )
+        print(canonical_json(result), end="")
+        if not result["success"]:
             raise SystemExit(1)
     elif args.command == "oracle":
         write_oracle_predictions(load_dataset(args.dataset), args.output)
