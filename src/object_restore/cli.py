@@ -58,6 +58,12 @@ def main(argv: list[str] | None = None) -> None:
     )
     predict.add_argument("--observations", type=Path, required=True)
     predict.add_argument("--output", type=Path, required=True)
+    restoration = commands.add_parser(
+        "restore", help="Pick and return one cube using saved displacement predictions"
+    )
+    restoration.add_argument("--episode", type=Path, required=True)
+    restoration.add_argument("--predictions", type=Path, required=True)
+    restoration.add_argument("--capture", type=Path, help="Save RGB frames and MP4")
     oracle = commands.add_parser(
         "oracle", help="Write TEST ORACLE ground-truth predictions"
     )
@@ -137,6 +143,26 @@ def main(argv: list[str] | None = None) -> None:
 
         write_rgbd_predictions(args.observations, args.output)
         print(f"Vision predictions: {args.output}")
+    elif args.command == "restore":
+        from object_restore.observations.camera import ObservationWriter
+        from object_restore.simulation.restoration import CAPTURE_HZ, restore
+
+        episode = Episode.load(args.episode)
+        matches = [
+            prediction
+            for prediction in load_predictions(args.predictions)
+            if prediction.episode_id == episode.episode_id
+        ]
+        if len(matches) != 1:
+            parser.error(f"Expected exactly one prediction for {episode.episode_id}")
+        if args.capture:
+            with ObservationWriter(args.capture, episode.camera, CAPTURE_HZ) as writer:
+                result = restore(episode, matches[0], on_frame=writer.record)
+        else:
+            result = restore(episode, matches[0])
+        print(canonical_json(asdict(result)), end="")
+        if not result.success:
+            raise SystemExit(1)
     elif args.command == "oracle":
         write_oracle_predictions(load_dataset(args.dataset), args.output)
         print(f"TEST ORACLE predictions: {args.output}")

@@ -46,13 +46,20 @@ class TabletopEnvironment(ManipulationEnv):
     """A small scene adapter using robosuite's standard robot, table, and boxes."""
 
     def __init__(
-        self, scene: Scene, objects: list[ObjectSpec], camera: Camera, *, render=False
+        self,
+        scene: Scene,
+        objects: list[ObjectSpec],
+        camera: Camera,
+        *,
+        render=False,
+        controller_configs: dict | None = None,
     ):
         self.scene_spec = scene
         self.object_specs = objects
         self.camera_spec = camera
         super().__init__(
             robots=scene.robot,
+            controller_configs=controller_configs,
             initialization_noise=None,
             has_renderer=False,
             has_offscreen_renderer=render,
@@ -92,6 +99,10 @@ class TabletopEnvironment(ManipulationEnv):
         self.model = ManipulationTask(
             mujoco_arena=arena, mujoco_robots=[robot], mujoco_objects=self.objects
         )
+
+    def reward(self, action=None) -> float:
+        """The scripted scene is scored externally after manipulation."""
+        return 0.0
 
     def robot_configuration(self) -> dict[str, float]:
         robot = self.robots[0]
@@ -142,9 +153,16 @@ class TabletopEnvironment(ManipulationEnv):
 
 @contextmanager
 def open_environment(
-    scene: Scene, objects: list[ObjectSpec], camera: Camera, *, render=False
+    scene: Scene,
+    objects: list[ObjectSpec],
+    camera: Camera,
+    *,
+    render=False,
+    controller_configs: dict | None = None,
 ):
-    env = TabletopEnvironment(scene, objects, camera, render=render)
+    env = TabletopEnvironment(
+        scene, objects, camera, render=render, controller_configs=controller_configs
+    )
     try:
         env.reset()
         opt = env.sim.model.opt

@@ -535,3 +535,44 @@ They describe local observations, not results from every group member's machine.
   `git diff --check` passed. The scores measure ten scripted scenes with
   distinct colors and known cube dimensions. Generalization to other objects
   and camera motion remains untested.
+
+## 2026-11-19 — Returned displaced cubes with the simulated Panda
+
+- Added `restore` to reconstruct the episode's displaced state once and use
+  the RGB-D prediction to pick up and return the cube through robosuite actions.
+  Success requires grasp contact, at least 8 cm of lift, release onto the
+  tabletop, placement within 2 cm of the recorded original center, and no more
+  than 5 mm of movement of either neighboring cube.
+- Ran the following on the Apple Silicon Mac with locked robosuite 1.5.2 and
+  MuJoCo 3.3.7. The input files came from the external and wrist RGB-D runs
+  above. A fresh external prediction run reproduced the same JSON.
+
+  ```bash
+  mkdir -p outputs/restoration
+  for camera in rgbd_vision wrist_rgbd_vision; do
+    predictions="outputs/evaluations/dataset_001/${camera}_predictions.json"
+    for episode in outputs/datasets/dataset_001/episode_*.json; do
+      uv run --locked python -m object_restore restore --episode "$episode" --predictions "$predictions"
+    done | jq -s . > "outputs/restoration/${camera}_results.json"
+  done
+  uv run --locked python -m object_restore restore --episode outputs/datasets/dataset_001/episode_0001.json --predictions outputs/evaluations/dataset_001/rgbd_vision_predictions.json --capture outputs/restoration/episode_0001_demo
+  ```
+
+- External and wrist predictions each returned the correct cube in 10 of 10
+  episodes. The largest settled placement errors were 6.15 mm and 9.48 mm,
+  respectively. The other cubes shifted at most 0.22 mm. Episode 0001 lifted
+  the red cube 12.67 cm and settled it 0.96 mm from its original position.
+  [External results](../outputs/restoration/rgbd_vision_results.json),
+  [wrist results](../outputs/restoration/wrist_rgbd_vision_results.json),
+  [episode 0001 video](../outputs/restoration/episode_0001_demo/video.mp4).
+- An initial tool yaw put the Panda near a joint limit. Aligning the top-down
+  orientation with the reset yaw resolved that approach error. The first batch
+  also found a retreat with lateral tracking error after successful placement.
+  The retreat now checks vertical clearance, and the final batch verified it.
+  The sandboxed render stalled at macOS desktop initialization. With desktop
+  access the MP4 rendered 151 frames at 640×480 and 10 FPS, decoded without
+  errors, and showed the displaced cube, grasp, transport, and release.
+- Locked uv sync, all 46 tests, Ruff lint and format checks, ty, and
+  `git diff --check` passed. The benchmark assumes known cube dimensions, a
+  clear tabletop, and one displaced cube. It scores returned position. Yaw
+  restoration and physical hardware remain outside the verified scope.

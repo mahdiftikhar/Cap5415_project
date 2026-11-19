@@ -3,9 +3,10 @@
 A group project working toward a robot arm that detects displaced objects and
 returns them to their original positions.
 
-**Current milestone:** reproducible three-object tabletop episodes in robosuite +
-MuJoCo on Apple Silicon, with optional RGB-D observations and evaluation.
-Perception, grasping, planning, and restoration are not implemented.
+**Current milestone:** the simulated Panda can pick up a displaced cube and
+return it using positions estimated from RGB-D observations. The three-object
+tabletop dataset, perception, and restoration run in robosuite and MuJoCo on
+Apple Silicon.
 
 ## Episode dataset
 
@@ -58,6 +59,7 @@ This is scripted visual motion, not unconstrained manipulation physics.
 | `src/object_restore/episodes/` | Validated episode schema, deterministic generation, manifests, replay |
 | `src/object_restore/observations/camera.py` | Camera pixels, calibration, timestamps, cache, optional MP4 |
 | `src/object_restore/perception/base.py` | Pixel/calibration-to-prediction protocol only |
+| `src/object_restore/simulation/restoration.py` | Panda pick-and-place and placement verification |
 | `src/object_restore/evaluation/evaluator.py` | Position errors, identity accuracy, tolerance success, test oracle |
 | `src/object_restore/cli.py` | Small argparse CLI, exposed through `python -m object_restore` |
 | `tests/` | Schema, seeds, continuous clearance, real replay, observations, and metrics |
@@ -77,6 +79,29 @@ Validation artifacts on this machine:
 [RGB-D metadata](outputs/observations/dataset_001/episode_0001_desktop/observations.json),
 [oracle metrics](outputs/evaluations/dataset_001/oracle_metrics.json).
 These ignored files must be generated locally after cloning.
+
+## Return a displaced cube
+
+Follow the [RGB-D capture and prediction steps](docs/DATASET.md#evaluation), then
+run this with the same episode and prediction file:
+
+```bash
+uv run python -m object_restore restore \
+  --episode outputs/datasets/dataset_001/episode_0001.json \
+  --predictions outputs/evaluations/dataset_001/rgbd_vision_predictions.json
+```
+
+The command starts from the episode's displaced scene. It uses the predicted
+cube identity and tabletop positions to approach, grasp, lift, carry, release,
+and retreat under MuJoCo physics. It prints JSON with lift height, final
+position error, and the largest shift of either neighboring cube. A failed
+attempt returns exit code 1. To save RGB frames and an MP4, add
+`--capture outputs/restoration/episode_0001_demo` with a fresh output path.
+Video capture requires ffmpeg and macOS desktop access.
+
+This controller is for the simulated upright 5 cm cubes. It uses a fixed
+top-down grasp and the known table height. It restores the cube's position
+and leaves its original yaw unscored.
 
 ## Exploratory demos
 

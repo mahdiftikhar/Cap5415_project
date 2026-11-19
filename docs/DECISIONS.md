@@ -171,3 +171,21 @@
   a shared geometry prior. The evaluator alone uses the episode ground truth.
 - Evidence: [Predictor](../src/object_restore/perception/displacement.py) and
   [reproduction commands](DATASET.md#evaluation).
+
+## D010 — Use a top-down Panda pick-and-place for the tabletop cubes
+
+Adopted on 2026-11-19. The RGB-D predictor provides a cube identity and two
+world positions. Restoration loads the recorded displaced scene once and
+sends Cartesian waypoints and gripper commands through Panda's robosuite
+operational-space controller. It uses the predicted tabletop coordinates and
+the known cube height. MuJoCo contact verifies the grasp and release, and
+the recorded original location is used to score the settled cube.
+
+We considered extending the scripted replay and adding a general motion
+planner. Driving the gripper under physics tests whether the Panda can grasp
+and transport the cube. Straight, elevated waypoints cover the three-cube
+benchmark without obstacle search. The policy assumes an upright 5 cm cube
+in reach and scores position. It does not estimate or restore yaw.
+
+See the [controller](../src/object_restore/simulation/restoration.py) and
+[usage](../README.md#return-a-displaced-cube).
