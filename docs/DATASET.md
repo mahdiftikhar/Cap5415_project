@@ -45,13 +45,51 @@ RGB frames, camera calibration, timestamps, and an MP4 (requires `ffmpeg`).
 Replay interpolates the saved keyframes and pins the objects and robot to their
 scripted poses. Positions are in world meters, with Z up and quaternion order WXYZ.
 
+## Visualize detections and tracks
+
+With the saved RGB PNGs from a replay, run:
+
+```bash
+uv run python -m object_restore track \
+  --observations outputs/observations/dataset_001/episode_0001 \
+  --output outputs/perception/tracking_demo
+```
+
+The output includes an MP4 with masks, IDs, bounding boxes, and recent center
+trails. It also contains annotated PNGs and a timestamped `tracks.json`.
+Use `--no-video` for PNG and JSON output without ffmpeg.
+
 ## Evaluation
 
-A perception method receives camera observations and calibration. It predicts
+The RGB-D baseline receives camera observations and calibration. It predicts
 which object moved and its start and end positions in world meters. The evaluator
 checks identity and both position errors against the ground truth. The default
-position tolerance is 2 cm. See the [README](../README.md) for the evaluator and
-test oracle commands.
+position tolerance is 2 cm.
+
+From the repository root, capture RGB-D frames into one directory per episode
+named after the episode ID, such as `episode_0001`:
+
+```bash
+for episode in outputs/datasets/dataset_001/episode_*.json; do
+  name=${episode##*/}
+  uv run python -m object_restore replay --episode "$episode" \
+    --render --depth --no-video --observation-hz 5 \
+    --output "outputs/observations/dataset_001_rgbd_eval/${name%.json}" || break
+done
+uv run python -m object_restore predict \
+  --observations outputs/observations/dataset_001_rgbd_eval \
+  --output outputs/evaluations/dataset_001/rgbd_vision_predictions.json
+uv run python -m object_restore evaluate --dataset outputs/datasets/dataset_001 \
+  --predictions outputs/evaluations/dataset_001/rgbd_vision_predictions.json \
+  --output outputs/evaluations/dataset_001/rgbd_vision_metrics.json
+```
+
+Choose fresh output paths when repeating the run. For wrist-camera scoring, add
+`--egocentric` during capture and use separate capture and result paths. Treat
+each camera as a separate run with one prediction per episode. The predictor
+assumes upright 5 cm cubes, unique colors, visibility near both endpoints, and
+one moved object. It compares median positions over the first and last 20% of
+the observed duration.
 
 ## Dataset limitations and possible extensions
 

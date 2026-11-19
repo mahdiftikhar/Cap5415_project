@@ -1,0 +1,166 @@
+"""Estimate the largest tabletop displacement from tracked RGB-D observations."""
+
+import math
+from collections.abc import Iterable
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+
+from object_restore.episodes.schema import canonical_json
+from object_restore.observations.camera import (
+    Calibration,
+    Observation,
+    load_observations,
+)
+from object_restore.perception.base import Prediction
+from object_restore.perception.tracking import ColorTracker, detect_boxes
+
+CUBE_HALF_HEIGHT_M = 0.025
+TOP_FACE_BAND_M = 0.002
+ENDPOINT_FRACTION = 0.20
+
+
+class RgbdDisplacementPredictor:
+    """Compare 3D cube centers near the start and end of an episode."""
+
+    def predict(
+        self,
+        episode_id: str,
+        observations: Iterable[Observation],
+        calibration: Calibration,
+    ) -> Prediction:
+        intrinsics = np.asarray(calibration.intrinsic_matrix, dtype=float)
+        camera_to_world = np.asarray(calibration.camera_to_world, dtype=float)
+        if (
+            calibration.depth_convention != "optical_axis_z_m"
+            or intrinsics.shape != (3, 3)
+            or camera_to_world.shape != (4, 4)
+            or not np.isfinite(intrinsics).all()
+            or not np.isfinite(camera_to_world).all()
+            or intrinsics[0, 0] <= 0
+            or intrinsics[1, 1] <= 0
+        ):
+            raise ValueError("Expected calibrated metric optical-axis depth")
+
+        tracker = ColorTracker()
+        shape = (calibration.height, calibration.width)
+        first_timestamp_s = None
+        last_timestamp_s = None
+        positions: dict[tuple[int, str], list[tuple[float, np.ndarray]]] = {}
+        for observation in observations:
+            depth = observation.depth_m
+            if (
+                depth is None
+                or depth.shape != shape
+                or observation.rgb.shape != (*shape, 3)
+            ):
+                raise ValueError(
+                    f"{episode_id}: expected aligned calibrated RGB-D frames"
+                )
+
+            timestamp_s = observation.timestamp_s
+            if not math.isfinite(timestamp_s) or (
+                last_timestamp_s is not None and timestamp_s <= last_timestamp_s
+            ):
+                raise ValueError(f"{episode_id}: observation timestamps must increase")
+            if first_timestamp_s is None:
+                first_timestamp_s = timestamp_s
+            last_timestamp_s = timestamp_s
+
+            for track in tracker.update(detect_boxes(observation.rgb)):
+                center = estimate_cube_center(
+                    track.detection.mask, depth, intrinsics, camera_to_world
+                )
+                if center is None:
+                    continue
+
+                key = (track.track_id, track.detection.color)
+                positions.setdefault(key, []).append((timestamp_s, center))
+
+        if first_timestamp_s is None or last_timestamp_s == first_timestamp_s:
+            raise ValueError(
+                f"{episode_id}: at least two distinct timestamps are needed"
+            )
+
+        assert last_timestamp_s is not None, "A first observation implies a last one"
+        window_s = ENDPOINT_FRACTION * (last_timestamp_s - first_timestamp_s)
+        start_cutoff_s = first_timestamp_s + window_s
+        end_cutoff_s = last_timestamp_s - window_s
+        candidates = []
+        for (_, color), samples in positions.items():
+            start = [center for t, center in samples if t <= start_cutoff_s]
+            end = [center for t, center in samples if t >= end_cutoff_s]
+            if not start or not end:
+                continue
+
+            original = np.median(start, axis=0)
+            final = np.median(end, axis=0)
+            displacement_m = float(np.linalg.norm(final[:2] - original[:2]))
+            candidates.append((displacement_m, color, original, final))
+
+        if not candidates:
+            raise ValueError(
+                f"{episode_id}: no tracks have usable depth at both endpoints"
+            )
+
+        _, color, original, final = max(candidates, key=lambda candidate: candidate[0])
+        return Prediction(episode_id, f"{color}_box", original.tolist(), final.tolist())
+
+
+def estimate_cube_center(
+    mask: np.ndarray,
+    depth_m: np.ndarray,
+    intrinsics: np.ndarray,
+    camera_to_world: np.ndarray,
+) -> np.ndarray | None:
+    """Back-project foreground depth and estimate the center below the top face."""
+    valid = mask & np.isfinite(depth_m) & (depth_m > 0)
+    v, u = np.nonzero(valid)
+    if len(u) < 4:
+        return None
+
+    z = depth_m[v, u]
+    x = (u - intrinsics[0, 2]) * z / intrinsics[0, 0]
+    y = (v - intrinsics[1, 2]) * z / intrinsics[1, 1]
+    camera_points = np.column_stack((x, y, z))
+    world_points = camera_points @ camera_to_world[:3, :3].T + camera_to_world[:3, 3]
+
+    # The upward-facing surface is the highest broad band of foreground points.
+    world_z = world_points[:, 2]
+    top_z = np.quantile(world_z, 0.90)
+    top_points = world_points[np.abs(world_z - top_z) <= TOP_FACE_BAND_M]
+    if len(top_points) < 4:
+        return None
+
+    center = np.median(top_points, axis=0)
+    center[2] -= CUBE_HALF_HEIGHT_M
+    return center
+
+
+def write_rgbd_predictions(observation_root: Path, output: Path) -> None:
+    """Write evaluator-ready predictions from episode-named observation caches."""
+    episode_caches = sorted(observation_root.glob("episode_*"))
+    if not episode_caches:
+        raise ValueError(f"No episode_* observation caches in {observation_root}")
+    if output.exists() or output.is_symlink():
+        raise FileExistsError(f"Prediction file already exists: {output}")
+
+    predictor = RgbdDisplacementPredictor()
+    predictions = []
+    for cache in episode_caches:
+        calibration, observations = load_observations(cache)
+        predictions.append(
+            asdict(predictor.predict(cache.name, observations, calibration))
+        )
+
+    payload = canonical_json(
+        {
+            "schema_version": 1,
+            "predictor": "rgbd_color_tracks",
+            "predictions": predictions,
+        }
+    )
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("x") as stream:
+        stream.write(payload)

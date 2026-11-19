@@ -276,8 +276,8 @@ class ObservationWriter:
         return False
 
 
-def load_observations(directory: Path):
-    """Return calibration and a lazy pixel-only sequence for a future predictor."""
+def load_observations(directory: Path, *, include_depth: bool = True):
+    """Return calibration and a lazy sequence of observations."""
     if (directory / "INCOMPLETE").exists():
         raise ValueError("Observation cache is incomplete")
     metadata = json.loads((directory / "observations.json").read_text())
@@ -302,7 +302,7 @@ def load_observations(directory: Path):
                 rgb = np.array(image.convert("RGB"))
             depth = (
                 np.load(directory / frame["depth_m"], allow_pickle=False)
-                if frame["depth_m"]
+                if include_depth and frame["depth_m"]
                 else None
             )
             yield Observation(timestamp, rgb, depth)

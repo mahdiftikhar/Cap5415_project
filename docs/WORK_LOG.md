@@ -471,3 +471,67 @@ They describe local observations, not results from every group member's machine.
 - Cached Ruff `check .` / `format --check .`, `ty check --output-format concise`,
   and `git diff --check` passed. Updated README and dataset usage. No commits or
   branch changes were made.
+
+## 2026-11-19 — Verified RGB detection and tracking
+
+- Added `track` to segment the three colored boxes and associate their detections
+  over time. It writes annotated frames, an optional MP4, and timestamped
+  detection records. The overlays show masks, IDs, boxes, and recent center
+  trails. The command reads a finalized observation cache and uses RGB for
+  detection and tracking.
+- Ran on saved external and wrist RGB captures on the local Mac:
+
+  ```bash
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --locked --offline python -m object_restore track --observations outputs/observations/dataset_001/episode_0001_desktop --output outputs/perception/episode_0001
+  uv --cache-dir /private/tmp/cap5415-uv-cache run --locked --offline python -m object_restore track --observations outputs/observations/dataset_001/episode_0001/robot0_eye_in_hand --output outputs/perception/episode_0001_wrist
+  ```
+
+- Each capture had three detections with consistent IDs across all 61 frames.
+  In the external view, the red center moved from (327, 213) to (288, 332)
+  pixels. The green and blue centers remained fixed. Visually checked the
+  overlays at 2.00 s in both views. `ffprobe` reported 640×480 at 15 FPS with
+  61 frames for both MP4s, and ffmpeg decoded both without errors.
+  [External video](../outputs/perception/episode_0001/tracks.mp4) and
+  [wrist video](../outputs/perception/episode_0001_wrist/tracks.mp4).
+- The initial batch cache attempt failed because that cache retained its
+  MP4 and metadata but lacked the referenced RGB PNGs. The successful runs
+  used the retained per-camera PNGs.
+- Locked uv sync, all 41 unit tests, Ruff lint and format checks, ty, and
+  `git diff --check` passed. The baseline assumes one object per target
+  color and reports 2D tracks. Movement classification and 3D localization
+  remain follow-up work.
+
+## 2026-11-19 — Scored RGB-D displacement predictions
+
+- Added `predict` to back-project RGB mask pixels with metric depth and camera
+  calibration, estimate the centers of upright 5 cm cubes, and select the track
+  with the largest change in tabletop position between endpoint windows. The
+  predictor read the saved observations and camera calibration. The episode
+  ground truth was read by `evaluate`.
+- Captured all ten episodes from the fixed external camera and fixed wrist
+  camera on macOS. Each replay used `--render --depth --no-video
+  --observation-hz 5`, plus `--egocentric` for the wrist. Each capture contained
+  21 frames. The capture roots were
+  `outputs/observations/dataset_001_rgbd_eval` and
+  `outputs/observations/dataset_001_wrist_rgbd_eval`. The [dataset guide](DATASET.md#evaluation)
+  gives the capture loop and commands. Ran the following in the locked uv
+  environment with `--offline` and the local uv cache:
+
+  ```bash
+  uv run python -m object_restore predict --observations outputs/observations/dataset_001_rgbd_eval --output outputs/evaluations/dataset_001/rgbd_vision_predictions.json
+  uv run python -m object_restore evaluate --dataset outputs/datasets/dataset_001 --predictions outputs/evaluations/dataset_001/rgbd_vision_predictions.json --output outputs/evaluations/dataset_001/rgbd_vision_metrics.json
+  uv run python -m object_restore predict --observations outputs/observations/dataset_001_wrist_rgbd_eval --output outputs/evaluations/dataset_001/wrist_rgbd_vision_predictions.json
+  uv run python -m object_restore evaluate --dataset outputs/datasets/dataset_001 --predictions outputs/evaluations/dataset_001/wrist_rgbd_vision_predictions.json --output outputs/evaluations/dataset_001/wrist_rgbd_vision_metrics.json
+  ```
+
+- Both cameras scored 10/10 on identity and 10/10 overall at the 20 mm tolerance.
+  Mean original/final errors were 1.54/1.54 mm for the external camera and
+  2.53/1.42 mm for the wrist camera. The largest position error was 11.55 mm
+  for the initial wrist estimate of episode 0003. A rerun of external
+  prediction and scoring produced byte-identical JSON.
+  [External metrics](../outputs/evaluations/dataset_001/rgbd_vision_metrics.json)
+  and [wrist metrics](../outputs/evaluations/dataset_001/wrist_rgbd_vision_metrics.json).
+- Locked uv sync, all 43 tests, Ruff lint and format checks, ty, and
+  `git diff --check` passed. The scores measure ten scripted scenes with
+  distinct colors and known cube dimensions. Generalization to other objects
+  and camera motion remains untested.

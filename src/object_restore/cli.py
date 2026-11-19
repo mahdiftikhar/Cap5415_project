@@ -49,6 +49,15 @@ def main(argv: list[str] | None = None) -> None:
     )
     play.add_argument("--observation-hz", type=float)
     play.add_argument("--output", type=Path)
+    tracks = commands.add_parser("track", help="Visualize RGB detections and tracks")
+    tracks.add_argument("--observations", type=Path, required=True)
+    tracks.add_argument("--output", type=Path, required=True)
+    tracks.add_argument("--no-video", action="store_true")
+    predict = commands.add_parser(
+        "predict", help="Predict displacement from RGB-D caches"
+    )
+    predict.add_argument("--observations", type=Path, required=True)
+    predict.add_argument("--output", type=Path, required=True)
     oracle = commands.add_parser(
         "oracle", help="Write TEST ORACLE ground-truth predictions"
     )
@@ -116,6 +125,18 @@ def main(argv: list[str] | None = None) -> None:
         else:
             result = replay(episode, observation_hz=hz)
         print(canonical_json(asdict(result)), end="")
+    elif args.command == "track":
+        from object_restore.perception.visualize import visualize_tracks
+
+        count = visualize_tracks(
+            args.observations, args.output, video=not args.no_video
+        )
+        print(f"Annotated {count} frames: {args.output}")
+    elif args.command == "predict":
+        from object_restore.perception.displacement import write_rgbd_predictions
+
+        write_rgbd_predictions(args.observations, args.output)
+        print(f"Vision predictions: {args.output}")
     elif args.command == "oracle":
         write_oracle_predictions(load_dataset(args.dataset), args.output)
         print(f"TEST ORACLE predictions: {args.output}")

@@ -131,3 +131,43 @@
   observations when the flag is supplied.
 - Evidence: [Capture implementation](../src/object_restore/observations/camera.py),
   [CLI usage](DATASET.md#replay-and-observations), [tests](../tests/test_observations.py).
+
+## D008 — Track the initial boxes by their observed colors
+
+- Date: 2026-11-19
+- Status: Adopted
+- Context: The first perception milestone needs per-frame object detections,
+  persistent identities, and evidence that teammates can inspect.
+- Decision: Segment RGB with HSV thresholds and connected components. Keep a
+  track ID per detected color and visualize its recent centers on saved frames.
+  Use OpenCV at the version already resolved by the simulator dependencies.
+- Alternatives considered: A pretrained detector and a position-based
+  assignment algorithm. Each adds complexity for scenes where every target has
+  a distinct and stable visual color.
+- Consequences: This is a simple CPU baseline for the current dataset. Its
+  identity assumption breaks when multiple objects share a color or a matching
+  background region wins the detection. The tracker uses RGB observations
+  alone. Future displacement predictions can use depth and calibration.
+- Evidence: [Tracking implementation](../src/object_restore/perception/tracking.py),
+  [usage](DATASET.md#visualize-detections-and-tracks), and the
+  [work log](WORK_LOG.md#2026-11-19--verified-rgb-detection-and-tracking).
+
+## D009 — Estimate cube centers from RGB-D tracks
+
+- Date: 2026-11-19
+- Status: Adopted
+- Context: The evaluator needs one moved-object label and two world positions
+  per episode. The RGB tracker produces per-frame masks and image coordinates.
+- Decision: Back-project valid depth under each tracked mask using camera
+  calibration. Estimate the center below the horizontal top face using the known
+  5 cm cube height. Compare median centers from the first and last 20% of each
+  sequence and select the track with the largest tabletop displacement.
+- Alternatives considered: Using depth at the image centroid can return a point
+  on a side face or the background. Fitting a full 3D pose adds complexity for
+  upright cubes and an evaluator that scores only position and identity.
+- Consequences: This is an RGB-D baseline for the scripted one-move dataset.
+  Occluded tops, duplicate colors, different cube heights, or insufficient
+  holds near the ends can degrade results. The predictor uses camera data and
+  a shared geometry prior. The evaluator alone uses the episode ground truth.
+- Evidence: [Predictor](../src/object_restore/perception/displacement.py) and
+  [reproduction commands](DATASET.md#evaluation).
