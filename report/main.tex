@@ -1,0 +1,126 @@
+\documentclass{article}
+
+\usepackage[english]{babel}
+\usepackage[letterpaper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+
+\newcommand{\pending}[1]{\textit{[#1]}}
+
+\title{Putting Objects Back: Vision-Guided Tabletop Restoration}
+\author{\pending{Student names}}
+\date{CAP5415 --- Fall 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\pending{Write after the experiments. Briefly state the problem, the
+implemented method, the evaluated scenes, and the main finding.}
+\end{abstract}
+
+\section{Introduction}
+
+The goal of this project is to build a robot that notices when objects on a
+table move, keeps track of their identities, and returns them to their
+original locations using wrist-mounted RGB-D. Knowing where something is
+now gives the robot a pickup location. Remembering which object it is gives
+the robot the correct return location.
+
+We have an initial simulated tabletop setup with a Franka Panda, a wrist
+camera, and single-object displacement and return demonstrations. We plan
+to study harder scenes by varying how many objects move, the paths they
+take, and how similar they look. If two objects swap places, the same
+locations may still be occupied even though each object is in the wrong
+place. The swap also gives the robot two occupied destinations to resolve.
+
+\pending{State the final contribution once we know which scenes were built
+and evaluated. Add related-work citations where they support the problem
+and approach.}
+
+\section{Method}
+
+\pending{Describe the pipeline we actually implement. Add a diagram showing
+which outputs pass from vision to manipulation.}
+
+\begin{itemize}
+  \item \pending{Reference scene. Explain how wrist RGB-D is captured and
+  how original object identities and 3D locations are stored.}
+  \item \pending{Detection and tracking. Explain how objects are detected
+  and associated across frames or between scans. Describe how the pipeline
+  decides which objects need to be returned.}
+  \item \pending{Robot movement. Explain how the robot chooses a grasp,
+  orders multiple returns, and handles occupied destinations.}
+  \item \pending{Placement verification. Explain what the wrist camera
+  checks after the robot puts an object down.}
+\end{itemize}
+
+\section{Experiments}
+
+\subsection{Dataset}
+
+Candidate scenes for the next phase are listed below. Use the single-object
+setup as a starting point.
+
+\begin{itemize}
+  \item \textbf{Single object moves.} Establish a baseline with one moved
+  object and stationary neighbors.
+  \item \textbf{Multiple objects move.} Displace two distinguishable objects
+  in the same scene and test whether the system finds and returns both.
+  \item \textbf{Different trajectories.} Keep start and end locations
+  fixed while varying how closely the paths pass. Compare the information
+  available from before-and-after views with the information in the full clip.
+  \item \textbf{Objects swap places.} Start with distinguishable objects,
+  then try visually identical instances. Consider a visible-motion case
+  and a case with a brief occlusion.
+\end{itemize}
+
+\pending{Record which scenes were implemented, the object types, how the
+displacements were generated, trials per condition, and camera settings.}
+
+\subsection{Evaluation metrics}
+
+\pending{Finalize the metrics and thresholds before scoring the
+experiments. Report which moved objects were identified, whether identities
+were preserved, how far the returned objects ended up from their original
+positions, and whether nearby objects were disturbed. Define success for
+the whole scene when several objects move. For identical objects, decide
+how to score physical identity and recovery of the visible arrangement
+separately.}
+
+\subsection{Results}
+
+\pending{Add a results table with one row per evaluated condition. Include
+trial counts, perception outcomes, placement errors, and successful
+returns. Add representative wrist-camera frames or tracks.}
+
+\subsection{Analysis and discussions}
+
+\pending{Compare the tested scenes. Did observing the motion help preserve
+identity? What happened when similar objects passed close together or
+swapped behind an occlusion? For each representative failure, show the
+first stage where the system went wrong: detection, identity association,
+localization, grasping, or placement. For swaps, also examine whether the
+robot could free both destinations. Ground the discussion in measured
+results and example frames.}
+
+\section{Conclusion}
+
+\pending{Summarize what was implemented, what the experiments showed, and
+what remains open.}
+
+\section{Contribution}
+
+% Each student should describe their own contributions in their submission.
+\subsection{Code}
+\pending{Describe your own implementation, testing, or experiment work.}
+
+\subsection{Report}
+\pending{Describe the sections, figures, and analysis you contributed.}
+
+% Enable references when the draft includes citations.
+% \bibliographystyle{alpha}
+% \bibliography{main}
+
+\end{document}
