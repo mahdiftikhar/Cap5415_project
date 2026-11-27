@@ -133,6 +133,26 @@ This controller is for the simulated upright 5 cm cubes. It uses a fixed
 top-down grasp and the known table height. It restores the cube's position
 and leaves its original yaw unscored.
 
+## Path shapes and near passes
+
+Set `path` in a dataset config to `straight` (default), `detour`, `zigzag`, or
+`erratic`. Set `near_m` to make the path pass close to another object. Episode N
+keeps the same objects, start, and end for every path shape.
+
+```bash
+uv run python -m object_restore generate --config configs/erratic.toml
+```
+
+`predict --method clip` uses the whole video instead of only the start and end.
+To run every path setup, score both methods, and have the robot return each object:
+
+```bash
+uv run python scripts/path_experiment.py --restore --output outputs/experiments/paths_004
+```
+
+Use a new `--output` folder each run. Scores are saved in its `summary.json`.
+See [path settings](docs/DATASET.md#path-shapes-and-near-passes).
+
 ## Exploratory demos
 
 Requires [uv](https://docs.astral.sh/uv/getting-started/installation/).

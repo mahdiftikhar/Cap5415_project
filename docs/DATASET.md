@@ -91,13 +91,42 @@ assumes upright 5 cm cubes, unique colors, visibility near both endpoints, and
 one moved object. It compares median positions over the first and last 20% of
 the observed duration.
 
+## Path shapes and near passes
+
+| Setting | Values | Effect |
+| --- | --- | --- |
+| `path` | `straight` (default) | One straight line at constant speed. |
+| | `detour` | One bend 5–12 cm off the straight line. |
+| | `zigzag` | Three bends 3–8 cm off the line, alternating sides. |
+| | `erratic` | 2–5 random bends, random speeds and pauses. With default timing the move starts at 0.3–1.5 s and stops at 2.5–3.7 s. |
+| `near_m` | 0.005–0.1 | The closest gap to another object is between `near_m` and `near_m` + 1 cm. |
+
+Ready-made configs are in `configs/detour.toml`, `configs/zigzag.toml`, and
+`configs/erratic.toml`. Add `near_m = 0.01` to any config for a 1 cm pass.
+
+`predict --method snapshot` (default) compares the first and last 20% of the
+video. `predict --method clip` uses the frames where each object is still at the
+start and end, wherever they fall.
+
+`scripts/path_experiment.py` runs straight, detour, zigzag, erratic, and near
+passes at 1, 3, and 6 cm, then scores both methods. Options:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--output` | `outputs/experiments/paths_001` | New folder for this run |
+| `--count` | 10 | Episodes per setup |
+| `--hz` | 5 | Camera frames per second |
+| `--restore` | off | Have the robot return each object for both methods |
+
 ## Dataset limitations and possible extensions
 
 ### Current limits
 
 - Exactly three identical 5 cm cubes, each a different color.
-- One cube moves per episode. It slides straight at constant speed without turning.
-- Every default clip lasts 4 seconds. The move starts at 1 second and lasts 2.
+- One cube moves per episode without turning. It moves straight at constant speed
+  unless `path` is set.
+- Every default clip lasts 4 seconds. The move starts at 1 second and lasts 2,
+  except on erratic paths.
   Timing is configurable per dataset and shared across its episodes.
 - Moves are at least 5 cm and must clear the other cubes and table edge.
 - The Panda and camera stay fixed during each episode.

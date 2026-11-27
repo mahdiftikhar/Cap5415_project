@@ -22,7 +22,7 @@ from object_restore.episodes.schema import (
     canonical_json,
 )
 
-PATHS = ("straight", "detour", "zigzag")
+PATHS = ("straight", "detour", "zigzag", "erratic")
 NEAR_BAND_M = 0.01
 
 
@@ -154,8 +154,7 @@ def generate_episode(
             seed,
             objects,
             moving,
-            destination,
-            [],
+            plan_path("straight", config, moving.initial_pose, destination, path_rng),
             robot_joints,
             software,
         )
@@ -168,15 +167,16 @@ def generate_episode(
 
         # Tries different bends for the current scene
         for _ in range(100):
-            bends = make_bends(config.path, moving.initial_pose, destination, path_rng)
+            trajectory = plan_path(
+                config.path, config, moving.initial_pose, destination, path_rng
+            )
             episode = build_episode(
                 config,
                 index,
                 seed,
                 objects,
                 moving,
-                destination,
-                bends,
+                trajectory,
                 robot_joints,
                 software,
             )
@@ -198,20 +198,12 @@ def build_episode(
     seed: int,
     objects: list[ObjectSpec],
     moving: ObjectSpec,
-    destination: Pose,
-    bends: list[Pose],
+    trajectory: list[Keyframe],
     robot_joints: dict[str, float],
     software: dict[str, str],
 ) -> Episode:
     from object_restore.simulation.environment import DEFAULT_CAMERA, DEFAULT_SCENE
 
-    movement_end = config.initial_stationary_s + config.movement_s
-    duration = movement_end + config.final_stationary_s
-    middle = time_bends(
-        [moving.initial_pose, *bends, destination],
-        config.initial_stationary_s,
-        config.movement_s,
-    )
     return Episode(
         schema_version=1,
         generator_version=1,
@@ -221,19 +213,55 @@ def build_episode(
         scene=DEFAULT_SCENE,
         objects=objects,
         moved_object_id=moving.object_id,
-        trajectory=[
-            Keyframe(0, moving.initial_pose),
-            Keyframe(config.initial_stationary_s, moving.initial_pose),
-            *middle,
-            Keyframe(movement_end, destination),
-            Keyframe(duration, destination),
-        ],
-        duration_s=duration,
+        trajectory=trajectory,
+        duration_s=trajectory[-1].time_s,
         robot_joints_rad=robot_joints.copy(),
         camera=DEFAULT_CAMERA,
         software=software.copy(),
         generation_config=recorded(config),
     )
+
+
+# Creates the path and timing for objects
+def plan_path(
+    shape: str,
+    config: GeneratorConfig,
+    start: Pose,
+    end: Pose,
+    rng: np.random.Generator,
+) -> list[Keyframe]:
+    begin_s = config.initial_stationary_s
+    duration = begin_s + config.movement_s + config.final_stationary_s
+    stop_s = begin_s + config.movement_s
+    poses = [start, *make_bends(shape, start, end, rng), end]
+    weights = None
+    if shape == "erratic":
+        begin_s *= float(rng.uniform(0.3, 1.5))
+        stop_s = duration - config.final_stationary_s * float(rng.uniform(0.3, 1.5))
+        poses, weights = add_stops(poses, rng)
+    return [
+        Keyframe(0, start),
+        Keyframe(begin_s, start),
+        *time_bends(poses, begin_s, stop_s - begin_s, weights),
+        Keyframe(stop_s, end),
+        Keyframe(duration, end),
+    ]
+
+
+# Creates random stops and speeds in the path of objects
+def add_stops(
+    poses: list[Pose], rng: np.random.Generator
+) -> tuple[list[Pose], list[float]]:
+    path = [poses[0]]
+    weights = []
+    for pose in poses[1:]:
+        gap = float(np.linalg.norm(np.subtract(pose.position, path[-1].position)))
+        weights.append(gap / float(rng.uniform(0.5, 2.0)))
+        path.append(pose)
+        if pose is not poses[-1] and rng.random() < 0.4:
+            path.append(Pose(pose.position.copy(), pose.quaternion.copy()))
+            weights.append(float(rng.uniform(0.04, 0.1)))
+    return path, weights
 
 
 # Checks if the path passes close to other objects
@@ -251,6 +279,15 @@ def make_bends(
     if shape == "straight" or not np.any(side):
         return []
     side /= np.linalg.norm(side)
+    if shape == "erratic":
+        count = int(rng.integers(2, 6))
+        return [
+            Pose(
+                (a + t * (b - a) + float(rng.uniform(-0.08, 0.08)) * side).tolist(),
+                start.quaternion.copy(),
+            )
+            for t in sorted(rng.uniform(0.1, 0.9, count))
+        ]
     sign = float(rng.choice([-1, 1]))
     if shape == "detour":
         spots = [(0.5, sign * float(rng.uniform(0.05, 0.12)))]
@@ -264,8 +301,13 @@ def make_bends(
 
 
 # Creates time keyframes for bends in the path of objects
-def time_bends(poses: list[Pose], start_s: float, move_s: float) -> list[Keyframe]:
-    gaps = [
+def time_bends(
+    poses: list[Pose],
+    start_s: float,
+    move_s: float,
+    weights: list[float] | None = None,
+) -> list[Keyframe]:
+    gaps = weights or [
         float(np.linalg.norm(np.subtract(b.position, a.position)))
         for a, b in itertools.pairwise(poses)
     ]
@@ -278,7 +320,7 @@ def time_bends(poses: list[Pose], start_s: float, move_s: float) -> list[Keyfram
     return frames
 
 
-# Saves the current episode 
+# Saves the current episode
 def recorded(config: GeneratorConfig) -> dict:
     data = asdict(config)
     if config.path == "straight":

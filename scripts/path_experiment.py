@@ -13,13 +13,16 @@ from object_restore.episodes.replay import replay
 from object_restore.episodes.schema import canonical_json
 from object_restore.evaluation.evaluator import evaluate, load_predictions
 from object_restore.observations.camera import ObservationWriter
+from object_restore.perception.base import Prediction
 from object_restore.perception.displacement import write_rgbd_predictions
+from object_restore.simulation.restoration import restore
 
 # Lists every test setup
 SETUPS = {
     "straight": {},
     "detour": {"path": "detour"},
     "zigzag": {"path": "zigzag"},
+    "erratic": {"path": "erratic"},
     "near_1cm": {"near_m": 0.01},
     "near_3cm": {"near_m": 0.03},
     "near_6cm": {"near_m": 0.06},
@@ -35,6 +38,9 @@ def main() -> None:
     )
     parser.add_argument("--count", type=int, default=10)
     parser.add_argument("--hz", type=float, default=5)
+    parser.add_argument(
+        "--restore", action="store_true", help="Also have the robot return objects"
+    )
     args = parser.parse_args()
 
     args.output.mkdir(parents=True, exist_ok=False)
@@ -48,13 +54,13 @@ def main() -> None:
             **changes,
         )
         print(f"Running {name}...", flush=True)
-        summary[name] = run(folder, config, args.hz)
+        summary[name] = run(folder, config, args.hz, args.restore)
     (args.output / "summary.json").write_text(canonical_json(summary))
     show(summary)
 
 
 # Runs one test setup and scores it
-def run(folder: Path, config: GeneratorConfig, hz: float) -> dict:
+def run(folder: Path, config: GeneratorConfig, hz: float, robot: bool) -> dict:
     episodes = load_dataset(generate_dataset(config))
     for episode in episodes:
         output = folder / "observations" / episode.episode_id
@@ -67,14 +73,25 @@ def run(folder: Path, config: GeneratorConfig, hz: float) -> dict:
     for method in METHODS:
         path = folder / f"{method}_predictions.json"
         write_rgbd_predictions(folder / "observations", path, method)
-        result[method] = evaluate(episodes, load_predictions(path))
+        predictions = load_predictions(path)
+        result[method] = evaluate(episodes, predictions)
+        if robot:
+            result[method]["returned_rate"] = return_objects(episodes, predictions)
     return result
+
+
+# Returns each object with the robot
+def return_objects(episodes: list, predictions: list[Prediction]) -> float:
+    by_id = {p.episode_id: p for p in predictions}
+    wins = sum(restore(e, by_id[e.episode_id]).success for e in episodes)
+    return wins / len(episodes)
 
 
 # Prints the results table
 def show(summary: dict) -> None:
     print(
-        f"\n{'setup':<10}{'method':<10}{'identity':>9}{'start err':>11}{'end err':>10}{'success':>9}"
+        f"\n{'setup':<10}{'method':<10}{'identity':>9}{'start err':>11}"
+        f"{'end err':>10}{'success':>9}{'returned':>10}"
     )
     for name, result in summary.items():
         for method in METHODS:
@@ -85,6 +102,7 @@ def show(summary: dict) -> None:
                 f"{m['mean_original_position_error_m'] * 1000:>9.1f}mm"
                 f"{m['mean_final_position_error_m'] * 1000:>8.1f}mm"
                 f"{m['success_rate']:>9.0%}"
+                f"{m.get('returned_rate', float('nan')):>10.0%}"
             )
 
 

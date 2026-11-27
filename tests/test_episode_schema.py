@@ -208,3 +208,19 @@ class EpisodeTests(unittest.TestCase):
         for bad in (0.001, 0.5):
             with self.assertRaisesRegex(ValueError, "near_m"):
                 GeneratorConfig(near_m=bad).validate()
+
+    # Tests erratic path generations
+    def test_erratic_paths(self):
+        config = GeneratorConfig(path="erratic")
+        starts = set()
+        for index in range(1, 21):
+            with self.subTest(index=index):
+                episode = generate_episode(config, index, {"joint": 0.0}, {})
+                episode.validate()
+                frames = episode.trajectory
+                self.assertGreaterEqual(len(frames), 6)
+                self.assertEqual(episode.duration_s, 4.0)
+                self.assertTrue(0.3 <= frames[1].time_s <= 1.5)
+                self.assertTrue(2.5 <= frames[-2].time_s <= 3.7)
+                starts.add(round(frames[1].time_s, 2))
+        self.assertGreater(len(starts), 10)
