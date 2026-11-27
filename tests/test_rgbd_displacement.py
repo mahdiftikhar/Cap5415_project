@@ -9,7 +9,9 @@ from object_restore.perception.displacement import (
 )
 
 
+# Tests guessing moved objects
 class RgbdDisplacementTests(unittest.TestCase):
+    # Creates a test camera
     def setUp(self):
         # Camera looks downward from z=2 m. Depth=1 m puts cube tops at z=1 m.
         self.calibration = Calibration(
@@ -20,6 +22,7 @@ class RgbdDisplacementTests(unittest.TestCase):
         )
         self.predictor = RgbdDisplacementPredictor()
 
+    # Creates a test camera picture
     def observation(self, timestamp_s: float, green_x: int) -> Observation:
         rgb = np.full((80, 100, 3), 180, dtype=np.uint8)
         rgb[5:15, 70:80] = (220, 20, 20)
@@ -30,6 +33,7 @@ class RgbdDisplacementTests(unittest.TestCase):
         depth[39, green_x + 9] = 0
         return Observation(timestamp_s, rgb, depth)
 
+    # Tests finding the moved object
     def test_selects_moving_track_and_transforms_both_centers_to_world(self):
         observations = [
             self.observation(0.0, 20),
@@ -47,6 +51,7 @@ class RgbdDisplacementTests(unittest.TestCase):
         )
         np.testing.assert_allclose(prediction.final_position_m, [0.1225, 0.3275, 0.975])
 
+    # Tests missing distance is rejected
     def test_rejects_missing_depth_and_unusable_endpoint_depth(self):
         frame = self.observation(0.0, 20)
         with self.assertRaisesRegex(ValueError, "expected aligned calibrated RGB-D"):

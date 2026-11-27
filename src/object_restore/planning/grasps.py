@@ -10,6 +10,7 @@ from object_restore.observations.camera import Calibration, Observation
 from object_restore.perception.instances import Instance, world_points
 
 
+# Stores one way to grab
 @dataclass(frozen=True)
 class Grasp:
     position_m: np.ndarray
@@ -17,7 +18,9 @@ class Grasp:
     score: float
 
 
+# Finds ways to grab objects
 class GraspModel:
+    # Loads the grabbing tool
     def __init__(self, weights: Path, *, device: str = "cpu"):
         import torch
 
@@ -26,6 +29,7 @@ class GraspModel:
         self.weights = torch.load(weights, map_location="cpu", weights_only=True)
         self.weights = {key: value.to(device) for key, value in self.weights.items()}
 
+    # Suggests ways to grab an object
     def propose(
         self, frame: Observation, calibration: Calibration, target: Instance
     ) -> list[Grasp]:

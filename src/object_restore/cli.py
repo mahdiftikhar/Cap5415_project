@@ -18,9 +18,11 @@ from object_restore.evaluation.evaluator import (
 )
 
 
+# Runs the main program
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    # Sets up all the commands
     generate = commands.add_parser("generate")
     generate.add_argument("--config", type=Path, default=Path("configs/dataset.toml"))
     generate.add_argument("--count", type=int)
@@ -106,6 +108,7 @@ def main(argv: list[str] | None = None) -> None:
     evaluation.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
 
+    # Creates a new dataset
     if args.command == "generate":
         config = GeneratorConfig.load(args.config)
         if args.count is not None:
@@ -113,9 +116,11 @@ def main(argv: list[str] | None = None) -> None:
         if args.output is not None:
             config = replace(config, output=str(args.output))
         print(f"Finalized dataset: {generate_dataset(config)}")
+    # Remakes one episode and checks it
     elif args.command == "regenerate":
         regenerate_episode(Episode.load(args.episode), args.output)
         print(f"Regenerated and verified episode: {args.output}")
+    # Replays an episode and saves pictures
     elif args.command == "replay":
         from object_restore.episodes.replay import replay
         from object_restore.observations.camera import ObservationWriter
@@ -161,6 +166,7 @@ def main(argv: list[str] | None = None) -> None:
         else:
             result = replay(episode, observation_hz=hz)
         print(canonical_json(asdict(result)), end="")
+    # Draws object paths on pictures
     elif args.command == "track":
         from object_restore.perception.visualize import visualize_tracks
 
@@ -168,11 +174,13 @@ def main(argv: list[str] | None = None) -> None:
             args.observations, args.output, video=not args.no_video
         )
         print(f"Annotated {count} frames: {args.output}")
+    # Guesses which object moved
     elif args.command == "predict":
         from object_restore.perception.displacement import write_rgbd_predictions
 
         write_rgbd_predictions(args.observations, args.output, args.method)
         print(f"Vision predictions: {args.output}")
+    # Returns an object with the robot
     elif args.command == "restore":
         from object_restore.observations.camera import ObservationWriter
         from object_restore.simulation.restoration import CAPTURE_HZ, restore
@@ -193,6 +201,7 @@ def main(argv: list[str] | None = None) -> None:
         print(canonical_json(asdict(result)), end="")
         if not result.success:
             raise SystemExit(1)
+    # Runs a full robot test
     elif args.command == "plan-restore":
         from object_restore.observations.camera import ObservationWriter
         from object_restore.planning.restore import CAPTURE_HZ, run_planned_trial
@@ -231,10 +240,12 @@ def main(argv: list[str] | None = None) -> None:
         print(canonical_json(result), end="")
         if not result["success"]:
             raise SystemExit(1)
+    # Saves the correct answers
     elif args.command == "oracle":
         write_oracle_predictions(load_dataset(args.dataset), args.output)
         print(f"TEST ORACLE predictions: {args.output}")
     else:
+        # Scores the guesses
         result = evaluate(
             load_dataset(args.dataset),
             load_predictions(args.predictions),

@@ -12,12 +12,14 @@ CONVENTIONS = "world_xyz_m; time_s; quaternion_wxyz; object_body_origin"
 SAFE_GAP_M = 0.015
 
 
+# Stores where an object is
 @dataclass(frozen=True)
 class Pose:
     position: list[float]
     quaternion: list[float]
 
 
+# Stores what an object looks like
 @dataclass(frozen=True)
 class ObjectSpec:
     object_id: str
@@ -31,12 +33,14 @@ class ObjectSpec:
     final_pose: Pose
 
 
+# Stores where an object is at a moment
 @dataclass(frozen=True)
 class Keyframe:
     time_s: float
     pose: Pose
 
 
+# Stores the table settings
 @dataclass(frozen=True)
 class Scene:
     scene_id: str
@@ -52,6 +56,7 @@ class Scene:
     tolerance: float
 
 
+# Stores the camera settings
 @dataclass(frozen=True)
 class Camera:
     name: str
@@ -62,6 +67,7 @@ class Camera:
     height: int
 
 
+# Stores one full episode
 @dataclass(frozen=True)
 class Episode:
     schema_version: int
@@ -79,6 +85,7 @@ class Episode:
     software: dict[str, str]
     generation_config: dict
 
+    # Checks the episode is okay
     def validate(self) -> None:
         """Reject unsupported scenes and inconsistent or unsafe scripted trajectories."""
         if (self.schema_version, self.generator_version) != (1, 1):
@@ -200,11 +207,13 @@ class Episode:
             for start, end in itertools.pairwise(poses)
         )
 
+    # Saves the episode to a file
     def save(self, path: Path) -> None:
         self.validate()
         with path.open("x") as stream:
             stream.write(canonical_json(asdict(self)))
 
+    # Loads an episode from a file
     @classmethod
     def load(cls, path: Path) -> "Episode":
         data = json.loads(path.read_text())
@@ -235,10 +244,12 @@ class Episode:
         return episode
 
 
+# Turns data into saved text
 def canonical_json(value: object) -> str:
     return json.dumps(value, sort_keys=True, indent=2, allow_nan=False) + "\n"
 
 
+# Checks a list of numbers
 def vector(values: list[float], length: int, name: str, *, positive=False) -> None:
     if len(values) != length or not all(math.isfinite(v) for v in values):
         raise ValueError(f"{name} requires {length} finite values")
@@ -246,6 +257,7 @@ def vector(values: list[float], length: int, name: str, *, positive=False) -> No
         raise ValueError(f"{name} must be positive")
 
 
+# Checks an object position
 def validate_pose(pose: Pose) -> None:
     vector(pose.position, 3, "position")
     vector(pose.quaternion, 4, "quaternion")
@@ -253,6 +265,7 @@ def validate_pose(pose: Pose) -> None:
         raise ValueError("Quaternion must be normalized (WXYZ)")
 
 
+# Checks an object fits on the table
 def validate_placement(scene: Scene, obj: ObjectSpec, pose: Pose) -> None:
     radius = math.hypot(*obj.half_size_m[:2])
     if any(
@@ -268,6 +281,7 @@ def validate_placement(scene: Scene, obj: ObjectSpec, pose: Pose) -> None:
         raise ValueError("Version 1 supports upright boxes only")
 
 
+# Checks the path does not hit objects
 def check_segment_clearance(
     start: Pose,
     end: Pose,

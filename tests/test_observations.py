@@ -20,7 +20,9 @@ from object_restore.observations.camera import (
 from object_restore.simulation.environment import DEFAULT_CAMERA
 
 
+# Tests saving camera pictures
 class ObservationTests(unittest.TestCase):
+    # Creates test camera pictures
     def setUp(self):
         self.rgb = np.tile(np.array([20, 100, 240], dtype=np.uint8), (480, 640, 1))
         self.calibration = Calibration(640, 480, np.eye(3).tolist(), np.eye(4).tolist())
@@ -28,6 +30,7 @@ class ObservationTests(unittest.TestCase):
             0, self.rgb, np.ones((480, 640), dtype=np.float32)
         )
 
+    # Tests saving and loading pictures
     def test_roundtrip_pixels_depth_timestamps_and_exclusive_cache(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "cache"
@@ -61,6 +64,7 @@ class ObservationTests(unittest.TestCase):
             ):
                 pass
 
+    # Tests failed pictures are not saved
     def test_failed_capture_is_not_a_finalized_cache(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "cache"
@@ -72,6 +76,7 @@ class ObservationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 load_observations(output)
 
+    # Tests replacing old pictures
     def test_overwrite_replaces_capture_and_removes_stale_artifacts(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "cache"
@@ -110,6 +115,7 @@ class ObservationTests(unittest.TestCase):
                 (nested / "video.mp4").read_bytes(), b"keep nested capture"
             )
 
+    # Tests replacing only picture folders
     def test_overwrite_accepts_interrupted_capture_and_rejects_other_directories(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "cache"
@@ -135,6 +141,7 @@ class ObservationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "symlink"):
                 prepare_observation_directory(link, overwrite=True)
 
+    # Tests distance and picture flipping
     def test_metric_depth_and_image_origin_without_object_access(self):
         model = SimpleNamespace(
             vis=SimpleNamespace(map=SimpleNamespace(znear=0.1, zfar=10)),
@@ -152,6 +159,7 @@ class ObservationTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "normalized depth"):
             capture(sim, DEFAULT_CAMERA, 0, depth=True)
 
+    # Tests the camera settings math
     def test_calibration_axes_and_projection(self):
         sim = SimpleNamespace(
             model=SimpleNamespace(
@@ -167,6 +175,7 @@ class ObservationTests(unittest.TestCase):
         intrinsic = np.array(calibration.intrinsic_matrix)
         np.testing.assert_array_equal(intrinsic @ [0, 0, 1], [320, 240, 1])
 
+    # Tests the hand camera settings
     def test_wrist_selection_and_calibration_use_actual_lens(self):
         sim = SimpleNamespace(
             model=SimpleNamespace(

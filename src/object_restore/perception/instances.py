@@ -22,6 +22,7 @@ DETECTOR_REVISION = "a2bb814dd30d776dcf7e30523b00659f4f141c71"
 SEGMENTER_REVISION = "de431c4043854a71d8101e17995dfe596bf101a5"
 
 
+# Stores one found object
 @dataclass(frozen=True)
 class Instance:
     category: str
@@ -32,6 +33,7 @@ class Instance:
     appearance: np.ndarray
 
 
+# Stores one box around an object
 @dataclass(frozen=True)
 class DetectionBox:
     category: str
@@ -39,6 +41,7 @@ class DetectionBox:
     xyxy: list[float]
 
 
+# Turns picture spots into table spots
 def world_points(calibration: Calibration, columns, rows, depth_m) -> np.ndarray:
     intrinsics = np.asarray(calibration.intrinsic_matrix)
     transform = np.asarray(calibration.camera_to_world)
@@ -47,9 +50,11 @@ def world_points(calibration: Calibration, columns, rows, depth_m) -> np.ndarray
     return optical @ transform[:3, :3].T + transform[:3, 3]
 
 
+# Finds objects in pictures
 class InstanceModel:
     """Grounding DINO boxes and SAM 2 masks. Weights load from the local cache."""
 
+    # Loads the vision tools
     def __init__(self, cache_dir: Path, *, device: str = "cpu"):
         import torch
         from transformers import (
@@ -94,6 +99,7 @@ class InstanceModel:
             .eval()
         )
 
+    # Finds objects in one picture
     def observe(
         self,
         frame: Observation,
@@ -228,6 +234,7 @@ class InstanceModel:
         return instances
 
 
+# Matches objects between two looks
 def match_instances(
     reference: list[Instance], current: list[Instance]
 ) -> list[tuple[Instance, Instance]]:

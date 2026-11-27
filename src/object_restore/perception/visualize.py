@@ -22,8 +22,10 @@ OVERLAY_COLORS = {
 }
 
 
+# Draws object paths on pictures
 def visualize_tracks(source: Path, output: Path, *, video: bool = True) -> int:
     """Run the RGB baseline and write annotated frames, track records, and video."""
+    # Checks tools and prepares the folder
     encoder = shutil.which("ffmpeg") if video else None
     if video and encoder is None:
         raise FileNotFoundError("MP4 encoding requires ffmpeg; use --no-video")
@@ -33,6 +35,7 @@ def visualize_tracks(source: Path, output: Path, *, video: bool = True) -> int:
     marker = output / "INCOMPLETE"
     marker.write_text("Track visualization in progress\n")
 
+    # Finds and draws objects on each picture
     tracker = ColorTracker()
     frames = []
     for index, observation in enumerate(observations):
@@ -58,6 +61,7 @@ def visualize_tracks(source: Path, output: Path, *, video: bool = True) -> int:
     if not frames:
         raise ValueError("Observation cache contains no frames")
 
+    # Turns the pictures into a video
     if encoder:
         rate_hz = 1.0
         if len(frames) > 1:
@@ -87,11 +91,13 @@ def visualize_tracks(source: Path, output: Path, *, video: bool = True) -> int:
             check=True,
         )
 
+    # Saves the object paths
     (output / "tracks.json").write_text(canonical_json({"frames": frames}))
     marker.unlink()
     return len(frames)
 
 
+# Draws boxes and paths on one picture
 def annotate(
     rgb: np.ndarray, timestamp_s: float, tracks: list[TrackedDetection]
 ) -> Image.Image:

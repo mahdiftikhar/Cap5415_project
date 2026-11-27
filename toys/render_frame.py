@@ -7,6 +7,7 @@ import robosuite as suite
 from PIL import Image
 
 
+# Saves one picture of the robot
 def main() -> None:
     """Run 20 simulation steps and save a validated frame, closing on failure."""
     env = suite.make(

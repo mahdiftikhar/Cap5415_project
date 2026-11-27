@@ -12,6 +12,7 @@ from object_restore.observations.camera import Calibration
 from object_restore.perception.tracking import ColorTracker, detect_boxes
 
 
+# Creates a test picture with objects
 def scene(red_x: int | None) -> np.ndarray:
     rgb = np.full((96, 128, 3), 180, dtype=np.uint8)
     rgb[15:27, 40:52] = (30, 200, 30)
@@ -22,7 +23,9 @@ def scene(red_x: int | None) -> np.ndarray:
     return rgb
 
 
+# Tests finding and tracking objects
 class TrackingTests(unittest.TestCase):
+    # Tests finding objects and ignoring specks
     def test_detects_connected_regions_and_rejects_speckle(self):
         detections = {
             detection.color: detection for detection in detect_boxes(scene(12))
@@ -36,6 +39,7 @@ class TrackingTests(unittest.TestCase):
             "red", [detection.color for detection in detect_boxes(scene(None))]
         )
 
+    # Tests objects keep their number
     def test_preserves_identity_and_breaks_trail_at_missed_detection(self):
         tracker = ColorTracker()
         first = tracker.update(detect_boxes(scene(12)))
@@ -50,6 +54,7 @@ class TrackingTests(unittest.TestCase):
         self.assertEqual(reappeared[0].track_id, first[0].track_id)
         self.assertEqual(reappeared[0].trail_xy, (reappeared[0].detection.center_xy,))
 
+    # Tests the object path command
     def test_cli_uses_rgb_frames_without_reading_depth_or_overwriting_output(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "capture"

@@ -14,6 +14,7 @@ from PIL import Image
 from object_restore.episodes.schema import Camera, canonical_json
 
 
+# Stores the camera settings
 @dataclass(frozen=True)
 class Calibration:
     width: int
@@ -24,6 +25,7 @@ class Calibration:
     depth_convention: str = "optical_axis_z_m"
 
 
+# Stores one camera picture
 @dataclass(frozen=True)
 class Observation:
     timestamp_s: float
@@ -31,6 +33,7 @@ class Observation:
     depth_m: np.ndarray | None = None
 
 
+# Gets the camera settings
 def calibration_from_camera(
     sim, camera: Camera, *, camera_name: str | None = None
 ) -> Calibration:
@@ -47,6 +50,7 @@ def calibration_from_camera(
     return Calibration(camera.width, camera.height, intrinsic, transform.tolist())
 
 
+# Takes a camera picture
 def capture(
     sim,
     camera: Camera,
@@ -84,6 +88,7 @@ def capture(
     return Observation(timestamp_s, rgb, depth_m)
 
 
+# Prepares the folder for pictures
 def prepare_observation_directory(output: Path, *, overwrite: bool) -> None:
     """Replace only capture artifacts; preserve nested captures and unrelated files."""
     if not overwrite or not output.exists():
@@ -124,6 +129,7 @@ def prepare_observation_directory(output: Path, *, overwrite: bool) -> None:
             path.unlink()
 
 
+# Saves pictures and video
 class ObservationWriter:
     """Stream frames and optional MP4, with explicit replacement of prior captures.
 
@@ -131,6 +137,7 @@ class ObservationWriter:
     The cache contains pixels, timestamps, and calibration, without ground truth.
     """
 
+    # Sets up the picture saver
     def __init__(
         self,
         output: Path,
@@ -155,6 +162,7 @@ class ObservationWriter:
         self.process: subprocess.Popen | None = None
         self.error_stream = None
 
+    # Starts saving pictures
     def __enter__(self):
         if not math.isfinite(self.rate_hz) or self.rate_hz <= 0:
             raise ValueError("Frame rate must be positive and finite")
@@ -202,6 +210,7 @@ class ObservationWriter:
                 raise
         return self
 
+    # Saves one picture
     def record(self, env, timestamp_s: float) -> None:
         if self.calibration is None:
             if self.egocentric:
@@ -239,6 +248,7 @@ class ObservationWriter:
             )
             self.process.stdin.write(observation.rgb.tobytes())
 
+    # Finishes saving pictures
     def __exit__(self, exc_type, exc_value, traceback):
         code = 0
         try:
@@ -276,6 +286,7 @@ class ObservationWriter:
         return False
 
 
+# Loads saved pictures
 def load_observations(directory: Path, *, include_depth: bool = True):
     """Return calibration and a lazy sequence of observations."""
     if (directory / "INCOMPLETE").exists():
@@ -285,6 +296,7 @@ def load_observations(directory: Path, *, include_depth: bool = True):
         raise ValueError("Unsupported observation cache version")
     calibration = Calibration(**metadata["calibration"])
 
+    # Reads each picture in order
     def frames():
         previous = -1.0
         for frame in metadata["frames"]:

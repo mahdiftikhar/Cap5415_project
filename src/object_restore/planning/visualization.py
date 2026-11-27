@@ -33,6 +33,7 @@ COLORS = {
 GOAL = (95, 244, 158)
 
 
+# Opens a video file for the test
 @contextmanager
 def open_trial_video(output: Path, rate_hz: int) -> Iterator["TrialVideo"]:
     """Encode to a temporary file and publish it only after a clean close."""
@@ -88,15 +89,18 @@ def open_trial_video(output: Path, rate_hz: int) -> Iterator["TrialVideo"]:
         output.hardlink_to(temporary)
 
 
+# Creates the test video
 class TrialVideo:
     """Presentation of the exact frames and inference outputs used in the trial."""
 
+    # Sets up the test video
     def __init__(self, stream: IO[bytes], rate_hz: int):
         self.stream = stream
         self.rate_hz = rate_hz
         self.boxes: dict[str, np.ndarray] = {}
         self.masks: dict[str, np.ndarray] = {}
 
+    # Finds objects and saves drawings
     def observe(
         self,
         model: InstanceModel,
@@ -105,6 +109,7 @@ class TrialVideo:
         categories: set[str],
         stage: str,
     ) -> list[Instance]:
+        # Saves the box and shape drawings
         def record(boxes: list[DetectionBox], masks: np.ndarray) -> None:
             self.boxes[stage] = _box_overlay(frame.rgb, boxes)
             self.masks[stage] = _mask_overlay(
@@ -115,6 +120,7 @@ class TrialVideo:
             frame, calibration, TABLE_Z_M, categories, on_predictions=record
         )
 
+    # Shows the object being moved
     def displacement(
         self,
         env: PlanningTabletop,
@@ -178,6 +184,7 @@ class TrialVideo:
                 "Panda wrist camera",
             )
 
+    # Shows the found objects
     def show_perception(self) -> None:
         for name, panels in (
             ("Grounding DINO · detector boxes and scores", self.boxes),
@@ -192,6 +199,7 @@ class TrialVideo:
                 seconds=1.65,
             )
 
+    # Shows matched objects between looks
     def show_match(
         self,
         frame: Observation,
@@ -217,6 +225,7 @@ class TrialVideo:
             seconds=1.8,
         )
 
+    # Adds one robot picture to the video
     def robot_frame(
         self, env: PlanningTabletop, timestamp_s: float, phase: str
     ) -> None:
@@ -230,6 +239,7 @@ class TrialVideo:
             "Panda wrist camera",
         )
 
+    # Adds the final result to the video
     def finish(
         self, rgb: np.ndarray, failure: str | None, vision_error_m: float | None
     ) -> None:
@@ -251,6 +261,7 @@ class TrialVideo:
             seconds=2,
         )
 
+    # Puts two pictures side by side
     def _write(
         self,
         left: np.ndarray,
@@ -276,6 +287,7 @@ class TrialVideo:
             self.stream.write(frame)
 
 
+# Finds a clear route for moving objects
 def displacement_route(
     start: np.ndarray,
     end: np.ndarray,
@@ -285,6 +297,7 @@ def displacement_route(
 ) -> np.ndarray | None:
     """Find a clear tabletop route for the simulated disturbance shown in the video."""
 
+    # Checks a route avoids other objects
     def clear(a, b):
         delta = b[:2] - a[:2]
         fraction = np.clip(
@@ -313,6 +326,7 @@ def displacement_route(
     return None
 
 
+# Draws boxes on a picture
 def _box_overlay(rgb: np.ndarray, boxes: list[DetectionBox]) -> np.ndarray:
     panel = rgb.copy()
     for box in reversed(boxes):
@@ -329,6 +343,7 @@ def _box_overlay(rgb: np.ndarray, boxes: list[DetectionBox]) -> np.ndarray:
     return panel
 
 
+# Draws object shapes on a picture
 def _mask_overlay(rgb: np.ndarray, masks: list[tuple[str, np.ndarray]]) -> np.ndarray:
     panel = rgb.copy()
     for category, mask in reversed(masks):
@@ -342,6 +357,7 @@ def _mask_overlay(rgb: np.ndarray, masks: list[tuple[str, np.ndarray]]) -> np.nd
     return panel
 
 
+# Turns a table spot into a picture spot
 def _project(calibration: Calibration, world_m: np.ndarray) -> tuple[int, int]:
     transform = np.asarray(calibration.camera_to_world)
     camera_m = transform[:3, :3].T @ (world_m - transform[:3, 3])
@@ -349,6 +365,7 @@ def _project(calibration: Calibration, world_m: np.ndarray) -> tuple[int, int]:
     return round(pixel[0] / pixel[2]), round(pixel[1] / pixel[2])
 
 
+# Draws a labeled marker
 def _marker(
     panel: np.ndarray, point: tuple[int, int], label: str, color: tuple[int, int, int]
 ) -> None:
@@ -356,6 +373,7 @@ def _marker(
     _text(panel, label, (point[0] + 10, point[1] + 19), 0.47, color)
 
 
+# Writes text on a picture
 def _text(
     panel: np.ndarray,
     text: str,

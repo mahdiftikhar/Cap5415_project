@@ -15,6 +15,7 @@ from object_restore.simulation.environment import (
 )
 
 
+# Stores the replay results
 @dataclass(frozen=True)
 class ReplayResult:
     steps: int
@@ -23,6 +24,7 @@ class ReplayResult:
     max_position_error_m: float
 
 
+# Finds where objects are at a moment
 def poses_at(episode: Episode, time_s: float) -> dict[str, Pose]:
     """Piecewise linear position interpolation; v1 orientation remains constant."""
     if not math.isfinite(time_s) or not 0 <= time_s <= episode.duration_s:
@@ -46,6 +48,7 @@ def poses_at(episode: Episode, time_s: float) -> dict[str, Pose]:
     }
 
 
+# Plays an episode
 def replay(
     episode: Episode,
     *,
@@ -64,6 +67,7 @@ def replay(
         raise ValueError("Observation rate must be positive and no faster than physics")
     from object_restore.episodes.generator import software_versions
 
+    # Checks the software matches
     current = software_versions()
     for name in ("robosuite", "mujoco"):
         if episode.software.get(name) != current[name]:
@@ -71,6 +75,7 @@ def replay(
                 f"Replay requires recorded {name} version {episode.software.get(name)}"
             )
 
+    # Plays each moment and checks objects
     steps = round(episode.duration_s / timestep)
     frame_index = 0
     max_error = 0.0
@@ -97,10 +102,12 @@ def replay(
                     raise RuntimeError(
                         f"Replay pose disagrees with specification for {name}"
                     )
+            # Saves a picture when needed
             if timestamp + 1e-10 >= frame_index / observation_hz:
                 if on_frame is not None:
                     on_frame(env, timestamp)
                 frame_index += 1
+        # Checks the replay ended right
         if not math.isclose(env.sim.data.time, episode.duration_s, abs_tol=1e-8):
             raise RuntimeError("Simulator time disagrees with episode duration")
         for obj in episode.objects:

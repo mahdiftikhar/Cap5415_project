@@ -7,6 +7,7 @@ from typing import Protocol
 from object_restore.observations.camera import Calibration, Observation
 
 
+# Stores which object moved and where
 @dataclass(frozen=True)
 class Prediction:
     episode_id: str
@@ -15,7 +16,9 @@ class Prediction:
     final_position_m: list[float]
 
 
+# Describes what a guesser does
 class Predictor(Protocol):
+    # Guesses which object moved
     def predict(
         self,
         episode_id: str,

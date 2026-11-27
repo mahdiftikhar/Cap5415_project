@@ -19,9 +19,11 @@ ANIMATION_SPEED_M_S = 0.12
 ANIMATION_FPS = 30
 
 
+# Shows two camera views together
 class SideBySideViewer:
     """Draw external and wrist cameras from one state in a single GLFW window."""
 
+    # Opens the two view window
     def __init__(self, env, advance: Event) -> None:
         self.model = env.sim.model._model
         self.data = env.sim.data._data
@@ -68,6 +70,7 @@ class SideBySideViewer:
             self.close()
             raise
 
+    # Handles key presses
     def on_key(self, window, key, _scancode, action, _mods) -> None:
         if action == glfw.PRESS:
             if key == glfw.KEY_ENTER:
@@ -75,6 +78,7 @@ class SideBySideViewer:
             elif key == glfw.KEY_ESCAPE:
                 glfw.set_window_should_close(window, True)
 
+    # Handles mouse dragging
     def on_cursor(self, window, x: float, y: float) -> None:
         previous_x, previous_y = self.cursor
         self.cursor = (x, y)
@@ -92,6 +96,7 @@ class SideBySideViewer:
                 self.external,
             )
 
+    # Handles mouse scrolling
     def on_scroll(self, window, _x_offset, y_offset: float) -> None:
         x, _ = glfw.get_cursor_pos(window)
         width, _ = glfw.get_window_size(window)
@@ -105,9 +110,11 @@ class SideBySideViewer:
                 self.external,
             )
 
+    # Checks the window is open
     def is_running(self) -> bool:
         return self.window is not None and not glfw.window_should_close(self.window)
 
+    # Draws both camera views
     def sync(self, *, state_only: bool = True, save_path: Path | None = None) -> None:
         """Draw both cameras without modifying physics; match native viewer calls."""
         window = self.window
@@ -163,6 +170,7 @@ class SideBySideViewer:
             glfw.swap_buffers(window)
         glfw.poll_events()
 
+    # Closes the window
     def close(self) -> None:
         if self.window is not None:
             glfw.make_context_current(self.window)
@@ -174,6 +182,7 @@ class SideBySideViewer:
             glfw.terminate()
 
 
+# Lets objects rest and checks movement
 def settle(env, obj, fixed_robot_joints: dict[str, float]) -> tuple[float, float]:
     """Settle for two seconds; return windowed drift in meters and rotation in radians."""
     sim = env.sim
@@ -209,6 +218,7 @@ def settle(env, obj, fixed_robot_joints: dict[str, float]) -> tuple[float, float
     return float(drift_m), float(rotation_rad)
 
 
+# Checks the can fits in the bin
 def check_placement(env, obj, position_m: np.ndarray) -> None:
     """Require clearance inside the source bin and from other object footprints."""
     radius_m = np.linalg.norm(obj.get_bounding_box_half_size()[:2])
@@ -232,6 +242,7 @@ def check_placement(env, obj, position_m: np.ndarray) -> None:
             raise RuntimeError(f"Can footprint is too close to {other.name}")
 
 
+# Takes color and distance pictures
 def capture(env, camera_name: str = "agentview") -> tuple[np.ndarray, np.ndarray]:
     """Render current state directly, avoiding cached environment observations."""
     if not env.has_offscreen_renderer:
@@ -268,6 +279,7 @@ def capture(env, camera_name: str = "agentview") -> tuple[np.ndarray, np.ndarray
     return rgb[::-1].copy(), depth_m[::-1].copy()
 
 
+# Waits while the user looks around
 def inspect_scene(window, advance: Event, message: str) -> bool:
     """Keep camera interaction responsive without advancing physics."""
     advance.clear()
@@ -278,6 +290,7 @@ def inspect_scene(window, advance: Event, message: str) -> bool:
     return window.is_running()
 
 
+# Shows the can moving
 def animate_displacement(env, obj, target_pose: np.ndarray, window) -> bool:
     """Show direct state edits along a checked route in this fixed seeded scene."""
     pose = env.sim.data.get_joint_qpos(obj.joints[0]).copy()
@@ -325,6 +338,7 @@ def animate_displacement(env, obj, target_pose: np.ndarray, window) -> bool:
     return True
 
 
+# Reads the command options
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse and validate command-line options before opening simulator resources."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -352,6 +366,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     return arguments
 
 
+# Moves the can and checks it
 def displace_can(
     env,
     obj,
@@ -395,6 +410,7 @@ def displace_can(
     return position_b_m, stability
 
 
+# Saves color and distance pictures
 def save_observations(
     output: Path,
     before: tuple[np.ndarray, np.ndarray],
@@ -449,6 +465,7 @@ def save_observations(
         checkpoint.unlink()
 
 
+# Prints how far the can moved
 def print_summary(
     position_a_m: np.ndarray, position_b_m: np.ndarray, output: Path
 ) -> None:
@@ -466,6 +483,7 @@ def print_summary(
     print(f"Saved RGB, metric depth (.npy), depth previews, and comparison to {output}")
 
 
+# Opens the viewer and closes after
 @contextmanager
 def open_viewer(
     env, advance: Event, *, interactive: bool, egocentric: bool, side_by_side: bool
@@ -483,6 +501,7 @@ def open_viewer(
             sim = env.sim
             scene_state = sim.get_state()
 
+            # Starts the move on Enter
             def on_key(key: int) -> None:
                 if key == glfw.KEY_ENTER:
                     advance.set()
@@ -515,6 +534,7 @@ def open_viewer(
             window.close()
 
 
+# Prints how still objects are
 def print_settling(stability: tuple[float, float]) -> None:
     """Format measured pose stability without making the simulation print."""
     drift_m, rotation_rad = stability
@@ -523,6 +543,7 @@ def print_settling(stability: tuple[float, float]) -> None:
     )
 
 
+# Runs the full can moving experiment
 def run_experiment(*, interactive: bool, egocentric: bool, side_by_side: bool) -> None:
     """Orchestrate simulator, viewing, capture, and reporting with explicit options."""
     camera_name = "robot0_eye_in_hand" if egocentric else "agentview"
@@ -603,6 +624,7 @@ def run_experiment(*, interactive: bool, egocentric: bool, side_by_side: bool) -
         env.close()
 
 
+# Starts the can moving experiment
 def main() -> None:
     """Translate CLI options into the experiment's explicit inputs."""
     arguments = parse_arguments()

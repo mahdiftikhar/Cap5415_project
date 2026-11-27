@@ -14,6 +14,7 @@ HUE_RANGES = {
 }
 
 
+# Stores one found colored object
 @dataclass(frozen=True)
 class Detection:
     color: str
@@ -22,6 +23,7 @@ class Detection:
     center_xy: tuple[int, int]
 
 
+# Stores a found object with its number
 @dataclass(frozen=True)
 class TrackedDetection:
     detection: Detection
@@ -29,6 +31,7 @@ class TrackedDetection:
     trail_xy: tuple[tuple[int, int], ...]
 
 
+# Finds each colored object in a picture
 def detect_boxes(rgb: np.ndarray) -> list[Detection]:
     """Find the largest credible connected region of each color in one frame."""
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
@@ -59,13 +62,16 @@ def detect_boxes(rgb: np.ndarray) -> list[Detection]:
     return detections
 
 
+# Follows objects by their color
 class ColorTracker:
     """Associate one detection per color, retaining its ID through missed frames."""
 
+    # Starts with no objects
     def __init__(self) -> None:
         self._ids: dict[str, int] = {}
         self._trails: dict[str, deque[tuple[int, int]]] = {}
 
+    # Updates objects with a new picture
     def update(self, detections: list[Detection]) -> list[TrackedDetection]:
         visible = {detection.color for detection in detections}
         assert len(visible) == len(detections), "Expected one detection per color"

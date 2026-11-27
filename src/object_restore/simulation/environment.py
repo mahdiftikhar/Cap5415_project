@@ -42,9 +42,11 @@ DEFAULT_CAMERA = replace(
 )
 
 
+# Creates the table scene with boxes
 class TabletopEnvironment(ManipulationEnv):
     """A small scene adapter using robosuite's standard robot, table, and boxes."""
 
+    # Sets up the table scene
     def __init__(
         self,
         scene: Scene,
@@ -68,6 +70,7 @@ class TabletopEnvironment(ManipulationEnv):
             seed=0,
         )
 
+    # Builds the table and robot
     def _load_model(self):
         super()._load_model()
         scene = self.scene_spec
@@ -91,6 +94,7 @@ class TabletopEnvironment(ManipulationEnv):
             mujoco_arena=arena, mujoco_robots=[robot], mujoco_objects=self.objects
         )
 
+    # Creates the box objects
     def _make_objects(self):
         return [
             BoxObject(
@@ -103,15 +107,18 @@ class TabletopEnvironment(ManipulationEnv):
             for obj in self.object_specs
         ]
 
+    # Gives no score for this scene
     def reward(self, action=None) -> float:
         """The scripted scene is scored externally after manipulation."""
         return 0.0
 
+    # Gets the robot arm position
     def robot_configuration(self) -> dict[str, float]:
         robot = self.robots[0]
         names = robot.robot_model.joints + robot.gripper["right"].joints
         return {name: float(self.sim.data.get_joint_qpos(name)) for name in names}
 
+    # Moves objects and robot into place
     def apply_poses(
         self, poses: dict[str, Pose], robot_joints: dict[str, float]
     ) -> None:
@@ -125,6 +132,7 @@ class TabletopEnvironment(ManipulationEnv):
         self.sim.data.ctrl[:] = 0
         self.sim.forward()
 
+    # Gets where objects are now
     def object_poses(self) -> dict[str, Pose]:
         return {
             obj.name: Pose(
@@ -134,6 +142,7 @@ class TabletopEnvironment(ManipulationEnv):
             for obj in self.objects
         }
 
+    # Checks the simulation is still okay
     def check_state(self) -> None:
         if (
             not np.isfinite(self.sim.data.qpos).all()
@@ -154,6 +163,7 @@ class TabletopEnvironment(ManipulationEnv):
                 )
 
 
+# Opens the table scene and closes after
 @contextmanager
 def open_environment(
     scene: Scene,
@@ -180,6 +190,7 @@ def open_environment(
         env.close()
 
 
+# Checks the robot matches the episode
 def validate_robot_configuration(env: TabletopEnvironment, episode: Episode) -> None:
     if env.robot_configuration().keys() != episode.robot_joints_rad.keys():
         raise ValueError("Recorded robot joint names do not match reconstructed Panda")

@@ -25,7 +25,9 @@ from toys.displace_object import (
 )
 
 
+# Tests moving the can
 class DisplacementTests(unittest.TestCase):
+    # Tests the route avoids objects
     def test_visible_route_avoids_contacts_and_keeps_robot_fixed(self) -> None:
         env = suite.make(
             "PickPlace",
@@ -51,6 +53,7 @@ class DisplacementTests(unittest.TestCase):
             can_geoms = {env.sim.model.geom_name2id(name) for name in obj.contact_geoms}
             floor = env.sim.model.body_geomadr[env.sim.model.body_name2id("bin1")]
 
+            # Checks each picture for bumps
             def inspect_frame(**_kwargs) -> None:
                 poses.append(env.sim.data.get_joint_qpos(obj.joints[0]).copy())
                 for contact in env.sim.data.contact[: env.sim.data.ncon]:
@@ -94,7 +97,9 @@ class DisplacementTests(unittest.TestCase):
             env.close()
 
 
+# Tests the moving experiment options
 class ExperimentBoundaryTests(unittest.TestCase):
+    # Tests a closed viewer does nothing
     def test_closed_viewer_sync_does_not_call_glfw(self) -> None:
         window = SideBySideViewer.__new__(SideBySideViewer)
         window.window = None
@@ -102,6 +107,7 @@ class ExperimentBoundaryTests(unittest.TestCase):
             window.sync()
         bind_context.assert_not_called()
 
+    # Tests bad options are rejected
     def test_argument_validation(self) -> None:
         arguments = parse_arguments(["--interactive", "--side-by-side"])
         self.assertTrue(arguments.interactive)
@@ -113,6 +119,7 @@ class ExperimentBoundaryTests(unittest.TestCase):
                     parse_arguments(flags)
                 self.assertEqual(error.exception.code, 2)
 
+    # Tests saved pictures keep their data
     def test_save_observations_preserves_data_and_shared_depth_scale(self) -> None:
         before_rgb = np.full((720, 960, 3), [10, 20, 30], dtype=np.uint8)
         after_rgb = np.full((720, 960, 3), [40, 50, 60], dtype=np.uint8)
@@ -139,6 +146,7 @@ class ExperimentBoundaryTests(unittest.TestCase):
                 self.assertEqual(image.getpixel((0, 32)), (10, 20, 30))
                 self.assertEqual(image.getpixel((960, 32)), (40, 50, 60))
 
+    # Tests the viewer closes on errors
     def test_viewer_closes_when_camera_setup_fails(self) -> None:
         env = Mock()
         window = MagicMock()
@@ -157,6 +165,7 @@ class ExperimentBoundaryTests(unittest.TestCase):
             self.fail("Viewer configuration should fail before yielding")
         window.close.assert_called_once()
 
+    # Tests flat distance saves white pictures
     def test_constant_depth_exports_white_previews_without_numeric_errors(self) -> None:
         rgb = np.zeros((8, 8, 3), dtype=np.uint8)
         depth = np.full((8, 8), 2, dtype=np.float32)
@@ -169,6 +178,7 @@ class ExperimentBoundaryTests(unittest.TestCase):
                     self.assertEqual(image.getextrema(), (255, 255))
             self.assertFalse((output / "INCOMPLETE").exists())
 
+    # Tests bad distance pictures are rejected
     def test_invalid_depth_is_rejected_before_creating_output(self) -> None:
         rgb = np.zeros((8, 8, 3), dtype=np.uint8)
         depth = np.ones((8, 8), dtype=np.float32)
@@ -179,6 +189,7 @@ class ExperimentBoundaryTests(unittest.TestCase):
                     save_observations(output, (rgb, depth), (rgb, invalid_depth))
                 self.assertFalse(output.exists())
 
+    # Tests failed saves keep old files
     def test_staging_failure_preserves_previous_exports(self) -> None:
         rgb = np.zeros((8, 8, 3), dtype=np.uint8)
         depth = np.ones((8, 8), dtype=np.float32)
@@ -197,12 +208,14 @@ class ExperimentBoundaryTests(unittest.TestCase):
                 {path.name: path.read_bytes() for path in output.iterdir()}, previous
             )
 
+    # Tests failed saves can be retried
     def test_publication_failure_leaves_checkpoint_until_successful_retry(self) -> None:
         rgb = np.zeros((8, 8, 3), dtype=np.uint8)
         depth = np.ones((8, 8), dtype=np.float32)
         replace = Path.replace
         replacements = 0
 
+        # Makes the second save fail
         def fail_after_first_export(source, target):
             nonlocal replacements
             replacements += 1
@@ -226,6 +239,7 @@ class ExperimentBoundaryTests(unittest.TestCase):
             self.assertFalse((output / "INCOMPLETE").exists())
             self.assertEqual(len(list(output.iterdir())), 7)
 
+    # Tests the simulator closes on errors
     def test_environment_closes_when_reset_fails(self) -> None:
         env = Mock()
         env.reset.side_effect = RuntimeError("reset failed")

@@ -9,6 +9,7 @@ import sysconfig
 from pathlib import Path
 
 
+# Opens the chosen viewer
 def main() -> None:
     """Launch the selected viewer with uv's Python library directory available."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -68,6 +69,7 @@ def main() -> None:
     runpy.run_path(mjpython_path, run_name="__main__")
 
 
+# Runs the viewer on Windows
 def run_here(*, displace: bool, egocentric: bool) -> None:
     if not displace:
         sys.argv = ["demo_random_action"]

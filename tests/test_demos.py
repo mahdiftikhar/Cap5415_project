@@ -13,7 +13,9 @@ import numpy as np
 from toys import viewer
 
 
+# Tests the robot picture demo
 class RenderFrameTests(unittest.TestCase):
+    # Sets up a pretend simulator
     def setUp(self) -> None:
         self.suite = SimpleNamespace(make=Mock())
         script = Path(__file__).resolve().parents[1] / "toys" / "render_frame.py"
@@ -31,6 +33,7 @@ class RenderFrameTests(unittest.TestCase):
             {},
         )
 
+    # Tests bad results stop and close
     def test_invalid_simulator_outputs_fail_and_close(self) -> None:
         cases = [
             (np.array([np.nan]), np.zeros((720, 960, 3)), "joint positions"),
@@ -53,6 +56,7 @@ class RenderFrameTests(unittest.TestCase):
                 self.assertEqual(self.environment.step.call_count, 20)
                 self.environment.close.assert_called_once()
 
+    # Tests failed starts close the simulator
     def test_reset_failure_propagates_and_closes(self) -> None:
         self.environment.reset.side_effect = RuntimeError("reset failed")
         with self.assertRaisesRegex(RuntimeError, "reset failed"):
@@ -61,11 +65,14 @@ class RenderFrameTests(unittest.TestCase):
         self.environment.close.assert_called_once()
 
 
+# Tests the viewer on macOS
 class ViewerTests(unittest.TestCase):
+    # Sets up the macOS tests
     def setUp(self) -> None:
         self.enterContext(patch.object(sys, "argv", ["viewer.py"]))
         self.enterContext(patch.object(sys, "platform", "darwin"))
 
+    # Tests opening the moving viewer
     def test_displacement_handoff_uses_interactive_script(self) -> None:
         for camera_flags in ([], ["--egocentric"]):
             with (
@@ -87,6 +94,7 @@ class ViewerTests(unittest.TestCase):
                 self.assertEqual(os.environ["MUJOCO_GL"], "cgl")
                 launch.assert_called_once_with("/demo/mjpython", run_name="__main__")
 
+    # Tests a missing program changes nothing
     def test_missing_launcher_does_not_change_process_state(self) -> None:
         original_arguments = sys.argv[:]
         original_environment = os.environ.copy()
@@ -99,6 +107,7 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(sys.argv, original_arguments)
         self.assertEqual(dict(os.environ), original_environment)
 
+    # Tests the side by side viewer
     def test_side_by_side_handoff_uses_main_thread(self) -> None:
         with (
             patch.object(viewer.shutil, "which") as find_mjpython,
@@ -112,6 +121,7 @@ class ViewerTests(unittest.TestCase):
             launch.assert_called_once_with(str(script), run_name="__main__")
             find_mjpython.assert_not_called()
 
+    # Tests missing files stop the viewer
     def test_missing_library_directory_fails_before_launch(self) -> None:
         with (
             patch.object(viewer.shutil, "which", return_value="/demo/mjpython"),
@@ -123,6 +133,7 @@ class ViewerTests(unittest.TestCase):
 
         launch.assert_not_called()
 
+    # Tests old settings are kept
     def test_handoff_preserves_existing_library_paths(self) -> None:
         with (
             patch.object(viewer.shutil, "which", return_value="/demo/mjpython"),
@@ -145,12 +156,15 @@ class ViewerTests(unittest.TestCase):
             launch.assert_called_once_with("/demo/mjpython", run_name="__main__")
 
 
+# Tests the viewer on Windows
 class WindowsViewerTests(unittest.TestCase):
+    # Sets up the Windows tests
     def setUp(self) -> None:
         self.enterContext(patch.object(sys, "platform", "win32"))
         self.which = self.enterContext(patch.object(viewer.shutil, "which"))
         self.enterContext(patch.dict(os.environ))
 
+    # Tests the demo opens
     def test_demo_runs(self) -> None:
         with (
             patch.object(sys, "argv", ["viewer.py"]),
@@ -166,6 +180,7 @@ class WindowsViewerTests(unittest.TestCase):
         self.which.assert_not_called()
         self.assertNotIn("DYLD_FALLBACK_LIBRARY_PATH", os.environ)
 
+    # Tests the moving viewer opens
     def test_displace_runs(self) -> None:
         script = Path(viewer.__file__).with_name("displace_object.py").resolve()
         env_before = os.environ.copy()

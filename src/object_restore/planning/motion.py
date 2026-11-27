@@ -11,6 +11,7 @@ from object_restore.perception.instances import Instance
 from object_restore.planning.scene import TABLE_Z_M, PlanningTabletop
 
 
+# Finds a safe path for the arm
 def joint_path(
     start: np.ndarray,
     goal: np.ndarray,
@@ -22,6 +23,7 @@ def joint_path(
 ) -> list[np.ndarray] | None:
     """Try a direct edge, then bidirectional RRT-Connect with checked edges."""
 
+    # Checks a straight move is safe
     def edge(a, b):
         count = max(1, int(np.ceil(np.max(np.abs(b - a)) / 0.045)))
         return all(valid(a + (b - a) * (step / count)) for step in range(1, count + 1))
@@ -33,6 +35,7 @@ def joint_path(
 
     trees = [[(start, -1)], [(goal, -1)]]
 
+    # Tries a step toward a spot
     def extend(tree, target):
         index = min(range(len(tree)), key=lambda i: np.linalg.norm(tree[i][0] - target))
         origin = tree[index][0]
@@ -45,6 +48,7 @@ def joint_path(
         tree.append((waypoint, index))
         return len(tree) - 1, arrival
 
+    # Traces the path back to the start
     def trace(tree, index):
         path = []
         while index >= 0:
@@ -74,9 +78,11 @@ def joint_path(
     return None
 
 
+# Plans arm moves around objects
 class PandaPlanner:
     """Use observed boxes for obstacles and keep speculative IK out of live physics."""
 
+    # Sets up the arm planner
     def __init__(
         self,
         env: PlanningTabletop,
@@ -134,9 +140,11 @@ class PandaPlanner:
             "The target needs a collision proxy"
         )
 
+    # Gets the current arm position
     def current(self) -> np.ndarray:
         return self.env.sim.data.qpos[self.qpos].copy()
 
+    # Finds an arm position that reaches a spot
     def solve(
         self, point: np.ndarray, rotation: np.ndarray, start: np.ndarray
     ) -> np.ndarray | None:
@@ -168,6 +176,7 @@ class PandaPlanner:
             )
         return None
 
+    # Attaches the held object to the hand
     def attach(self):
         """Freeze the observed object's transform relative to the measured gripper."""
         assert self.target_geom >= 0, "A carried object needs a collision proxy"
@@ -179,6 +188,7 @@ class PandaPlanner:
         )
         self.held_rotation = rotation.T
 
+    # Releases the held object onto the table
     def detach(self):
         assert self.held_offset is not None, "A released object must first be attached"
         self.data.qpos[self.qpos] = self.current()
@@ -190,9 +200,11 @@ class PandaPlanner:
         self.data.mocap_pos[self.target_mocap] = center
         self.data.mocap_quat[self.target_mocap] = [1, 0, 0, 0]
 
+    # Plans a path between two arm positions
     def path(self, start, goal, *, allow_gripper_target=False):
         self.data.qpos[self.finger_qpos] = self.env.sim.data.qpos[self.finger_qpos]
 
+        # Checks the arm hits nothing
         def valid(q):
             self.data.qpos[self.qpos] = q
             mujoco.mj_kinematics(self.model, self.data)
@@ -250,6 +262,7 @@ class PandaPlanner:
 
         return joint_path(start, goal, self.limits, valid, self.rng)
 
+    # Checks if two shapes touch
     def _overlap(self, a: int, b: int) -> bool:
         return (
             mujoco.mj_geomDistance(self.model, self.data, a, b, 0.004, None) < -0.0005

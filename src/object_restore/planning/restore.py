@@ -39,10 +39,12 @@ SCAN_POSITION_M = np.array([-0.08, 0.0, 1.24])
 SCAN_PITCH_RAD = -0.12
 
 
+# Signals the robot could not finish
 class PlanningFailure(RuntimeError):
     """A scene could not be restored within the planner's motion budget."""
 
 
+# Stores the settings for one test
 @dataclass
 class Trial:
     seed: int
@@ -63,6 +65,7 @@ class Trial:
     failure: str | None = None
 
 
+# Runs one full robot test
 def run_planned_trial(
     models: Path,
     seed: int,
@@ -110,6 +113,7 @@ def run_planned_trial(
         if scan_goal is None:
             raise PlanningFailure("wrist_observation_pose_unreachable")
 
+        # Moves the robot one step
         def advance(joint_goal: np.ndarray, grip: float, phase: str) -> None:
             if env.done:
                 raise PlanningFailure("execution_budget_exceeded")
@@ -122,6 +126,7 @@ def run_planned_trial(
                     f"Simulator produced a non-finite state during {phase}"
                 )
 
+        # Lets objects rest and looks at the table
         def settle_and_scan(poses):
             env.apply_poses(poses, joints)
             for _ in range(SETTLE_STEPS):
@@ -132,6 +137,7 @@ def run_planned_trial(
         settle_and_scan(before)
         settled_reference = env.object_poses()
 
+        # Finds objects in a picture
         def observe(frame: Observation, calibration: Calibration, stage: str):
             if visualization is not None:
                 return visualization.observe(
@@ -153,6 +159,7 @@ def run_planned_trial(
         if writer is not None:
             writer.record(env, 0.0)
 
+        # Moves the robot and saves pictures
         def step(joint_goal: np.ndarray, grip: float, phase: str) -> None:
             advance(joint_goal, grip, phase)
             if (env.timestep - start_step) % (env.control_freq // CAPTURE_HZ) == 0:
@@ -184,6 +191,7 @@ def run_planned_trial(
             ) != len(OBJECTS):
                 raise PlanningFailure("ambiguous_instance_matching")
 
+            # Measures how far an object moved
             def shift(pair):
                 return float(
                     np.linalg.norm(pair[0].center_m[:2] - pair[1].center_m[:2])
@@ -247,6 +255,7 @@ def run_planned_trial(
             body_id = env.sim.model.body_name2id(physical_target.root_body)
             target_start_z = env.sim.data.body_xpos[body_id, 2]
 
+            # Moves the robot along a path
             def follow(path, grip, phase):
                 _follow_path(planner, path, grip, phase, step)
 
@@ -329,6 +338,7 @@ def run_planned_trial(
     return asdict(result)
 
 
+# Moves the robot along each path spot
 def _follow_path(
     planner: PandaPlanner,
     path: list[np.ndarray] | None,

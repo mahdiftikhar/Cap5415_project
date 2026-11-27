@@ -26,6 +26,7 @@ PATHS = ("straight", "detour", "zigzag", "erratic")
 NEAR_BAND_M = 0.01
 
 
+# Stores the dataset settings
 @dataclass(frozen=True)
 class GeneratorConfig:
     version: int = 1
@@ -39,6 +40,7 @@ class GeneratorConfig:
     path: str = "straight"
     near_m: float | None = None
 
+    # Checks the settings are okay
     def validate(self) -> None:
         if self.version != 1:
             raise ValueError("Unsupported generator configuration version")
@@ -66,6 +68,7 @@ class GeneratorConfig:
         if self.near_m is not None and not 0.005 <= self.near_m <= 0.1:
             raise ValueError("near_m must be between 0.005 and 0.1")
 
+    # Loads settings from a file
     @classmethod
     def load(cls, path: Path) -> "GeneratorConfig":
         config = cls(**tomllib.loads(path.read_text()))
@@ -73,6 +76,7 @@ class GeneratorConfig:
         return config
 
 
+# Gets the software versions
 def software_versions() -> dict[str, str]:
     return {
         **{
@@ -84,6 +88,7 @@ def software_versions() -> dict[str, str]:
     }
 
 
+# Creates a random number for each episode
 def episode_seed(master_seed: int, index: int) -> int:
     if (
         type(master_seed) is not int
@@ -100,6 +105,7 @@ def episode_seed(master_seed: int, index: int) -> int:
     return int.from_bytes(digest[:8], "big")
 
 
+# Creates one episode with moving objects
 def generate_episode(
     config: GeneratorConfig,
     index: int,
@@ -330,6 +336,7 @@ def recorded(config: GeneratorConfig) -> dict:
     return data
 
 
+# Creates and saves a full dataset
 def generate_dataset(config: GeneratorConfig) -> Path:
     from object_restore.simulation.environment import open_environment
 
@@ -373,10 +380,12 @@ def generate_dataset(config: GeneratorConfig) -> Path:
     return output
 
 
+# Creates a code to check a file
 def checksum(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+# Remakes an episode and compares it
 def regenerate_episode(source: Episode, output: Path) -> None:
     """Verify generation from recorded provenance, then write an exclusive copy."""
     source.validate()
@@ -393,6 +402,7 @@ def regenerate_episode(source: Episode, output: Path) -> None:
     regenerated.save(output)
 
 
+# Loads a saved dataset and checks it
 def load_dataset(directory: Path) -> list[Episode]:
     if (directory / "INCOMPLETE").exists():
         raise ValueError("Dataset generation is incomplete")

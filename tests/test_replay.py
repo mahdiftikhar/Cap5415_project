@@ -14,7 +14,9 @@ from object_restore.episodes.replay import poses_at, replay
 from object_restore.simulation.environment import open_environment
 
 
+# Tests replaying episodes
 class ReplayTests(unittest.TestCase):
+    # Creates test episodes and robot
     @classmethod
     def setUpClass(cls):
         cls.software = software_versions()
@@ -26,6 +28,7 @@ class ReplayTests(unittest.TestCase):
         ) as env:
             cls.joints = env.robot_configuration()
 
+    # Tests objects hold, move, then hold
     def test_initial_hold_linear_movement_final_hold(self):
         episode = generate_episode(GeneratorConfig(), 1, self.joints, self.software)
         moving = next(
@@ -51,6 +54,7 @@ class ReplayTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 poses_at(episode, time)
 
+    # Tests replays repeat the same way
     def test_replay_selected_episodes_and_repeat(self):
         for index in (1, 5, 10, 1):
             episode = generate_episode(
@@ -58,6 +62,7 @@ class ReplayTests(unittest.TestCase):
             )
             observed_times = []
 
+            # Checks each replay picture
             def inspect(env, timestamp, observed_times=observed_times):
                 observed_times.append(timestamp)
                 self.assertEqual(env.robot_configuration(), self.joints)
@@ -85,6 +90,7 @@ class ReplayTests(unittest.TestCase):
                     atol=1e-9,
                 )
 
+    # Tests wrong robots are rejected
     def test_wrong_robot_and_version_rejected(self):
         episode = generate_episode(GeneratorConfig(), 1, self.joints, self.software)
         with self.assertRaisesRegex(ValueError, "joint names"):

@@ -14,7 +14,9 @@ from object_restore.planning.scene import CAMERA, WRIST_CAMERA, PlanningTabletop
 from object_restore.planning.visualization import displacement_route
 
 
+# Tests vision and arm moves
 class PlanningTests(unittest.TestCase):
+    # Tests hand pictures update settings
     def test_perception_samples_wrist_pixels_and_recalibrates_every_capture(self):
         sim = SimpleNamespace(data=SimpleNamespace(time=0.25))
         env = create_autospec(PlanningTabletop, instance=True)
@@ -40,6 +42,7 @@ class PlanningTests(unittest.TestCase):
         )
         calibrate.assert_called_with(sim, CAMERA, camera_name=WRIST_CAMERA)
 
+    # Tests picture spots become table spots
     def test_rgbd_projection_uses_world_transform(self):
         calibration = Calibration(
             100,
@@ -51,7 +54,9 @@ class PlanningTests(unittest.TestCase):
             world_points(calibration, [60], [70], [0.5]), [[1.05, 1.90, 2.50]]
         )
 
+    # Tests matching two same objects
     def test_matching_distinguishes_two_instances_of_same_category(self):
+        # Creates a test can
         def can(x, appearance):
             center = np.array([x, 0, 0.85])
             return Instance(
@@ -70,7 +75,9 @@ class PlanningTests(unittest.TestCase):
         self.assertIs(pairs[0][1], after[1])
         self.assertIs(pairs[1][1], after[0])
 
+    # Tests the planner goes around blocks
     def test_planner_routes_around_a_blocked_direct_path(self):
+        # Checks a position avoids the block
         def valid(q):
             return not (abs(q[0]) < 0.25 and abs(q[1]) < 0.5)
 
@@ -86,6 +93,7 @@ class PlanningTests(unittest.TestCase):
         for a, b in pairwise(path):
             self.assertTrue(all(valid(q) for q in np.linspace(a, b, 35)))
 
+    # Tests the planner rejects blocked goals
     def test_planner_refuses_goal_in_collision(self):
         limits = np.array([[-1, 1]])
         path = joint_path(
@@ -97,6 +105,7 @@ class PlanningTests(unittest.TestCase):
         )
         self.assertIsNone(path)
 
+    # Tests routes go around objects
     def test_displacement_preview_goes_around_a_tabletop_obstacle(self):
         start, end = np.array([-0.17, 0, 0.84]), np.array([0.16, 0, 0.84])
         obstacle = np.array([[0, 0]])

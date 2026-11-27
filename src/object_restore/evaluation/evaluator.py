@@ -11,6 +11,7 @@ from object_restore.episodes.schema import Episode, canonical_json, vector
 from object_restore.perception.base import Prediction
 
 
+# Gets the correct answer for an episode
 def oracle_prediction(episode: Episode) -> Prediction:
     """TEST ORACLE: reads privileged ground truth; never use as a vision baseline."""
     moving = next(
@@ -24,6 +25,7 @@ def oracle_prediction(episode: Episode) -> Prediction:
     )
 
 
+# Saves the correct answers
 def write_oracle_predictions(episodes: list[Episode], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("x") as stream:
@@ -40,6 +42,7 @@ def write_oracle_predictions(episodes: list[Episode], path: Path) -> None:
         )
 
 
+# Loads the guesses from a file
 def load_predictions(path: Path) -> list[Prediction]:
     data = json.loads(path.read_text())
     if data["schema_version"] != 1:
@@ -47,9 +50,11 @@ def load_predictions(path: Path) -> list[Prediction]:
     return [Prediction(**item) for item in data["predictions"]]
 
 
+# Scores the guesses
 def evaluate(
     episodes: list[Episode], predictions: list[Prediction], *, tolerance_m=0.02
 ) -> dict:
+    # Checks the inputs are okay
     if not math.isfinite(tolerance_m) or tolerance_m <= 0:
         raise ValueError("Spatial tolerance must be positive and finite")
 
@@ -65,6 +70,7 @@ def evaluate(
         raise ValueError("Exactly one prediction per dataset episode is required")
     results = []
 
+    # Scores each episode
     for episode in episodes:
         prediction = by_id[episode.episode_id]
         vector(prediction.original_position_m, 3, "predicted original position")
@@ -100,6 +106,7 @@ def evaluate(
                 "success": spatial_success and correct is True,
             }
         )
+    # Adds up the total scores
     applicable = [
         result["identity_correct"]
         for result in results

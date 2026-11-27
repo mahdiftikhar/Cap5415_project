@@ -19,11 +19,14 @@ from object_restore.episodes.generator import (
 from object_restore.episodes.schema import Episode, Keyframe, Pose
 
 
+# Tests making and checking episodes
 class EpisodeTests(unittest.TestCase):
+    # Creates one test episode
     def setUp(self):
         self.config = GeneratorConfig()
         self.episode = generate_episode(self.config, 1, {"joint": 0.0}, {"test": "1"})
 
+    # Tests saving and loading episodes
     def test_roundtrip_and_exclusive_save(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "episode.json"
@@ -32,6 +35,7 @@ class EpisodeTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 self.episode.save(path)
 
+    # Tests episodes are the same every time
     def test_deterministic_seeds_and_episode_bytes(self):
         repeated = generate_episode(self.config, 1, {"joint": 0.0}, {"test": "1"})
         self.assertEqual(asdict(self.episode), asdict(repeated))
@@ -44,6 +48,7 @@ class EpisodeTests(unittest.TestCase):
                 sum(o.initial_pose != o.final_pose for o in episode.objects), 1
             )
 
+    # Tests bad positions and times are rejected
     def test_invalid_poses_and_times_rejected(self):
         invalid_poses = [
             Pose([0, 0, float("nan")], [1, 0, 0, 0]),
@@ -76,6 +81,7 @@ class EpisodeTests(unittest.TestCase):
                 ],
             ).validate()
 
+    # Tests paths through objects are rejected
     def test_continuous_path_collision_rejected(self):
         poses = [
             Pose([x, y, 0.825], [1, 0, 0, 0])
@@ -101,6 +107,7 @@ class EpisodeTests(unittest.TestCase):
                 trajectory=frames,
             ).validate()
 
+    # Tests bad settings are rejected
     def test_config_boundaries(self):
         for changes in (
             {"count": 0},
@@ -113,6 +120,7 @@ class EpisodeTests(unittest.TestCase):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 replace(self.config, **changes).validate()
 
+    # Tests datasets cannot be changed
     def test_manifest_integrity_immutability_and_partial_rejection(self):
         with TemporaryDirectory() as directory:
             config = replace(
@@ -135,6 +143,7 @@ class EpisodeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "incomplete"):
                 load_dataset(output)
 
+    # Tests episodes can be remade
     def test_generation_can_rebuild_episode_from_recorded_config(self):
         repeated = generate_episode(
             GeneratorConfig(**self.episode.generation_config),

@@ -22,9 +22,11 @@ ENDPOINT_FRACTION = 0.20
 STILL_M = 0.01
 
 
+# Guesses movement from start and end
 class RgbdDisplacementPredictor:
     """Compare 3D cube centers near the start and end of an episode."""
 
+    # Guesses which object moved and where
     def predict(
         self,
         episode_id: str,
@@ -59,6 +61,7 @@ class RgbdDisplacementPredictor:
         return Prediction(episode_id, f"{color}_box", original.tolist(), final.tolist())
 
 
+# Uses the whole video
 class ClipPredictor:
     # Predicts movement using the whole video
     def predict(
@@ -99,6 +102,7 @@ def collect_tracks(
     observations: Iterable[Observation],
     calibration: Calibration,
 ):
+    # Checks the camera settings
     intrinsics = np.asarray(calibration.intrinsic_matrix, dtype=float)
     camera_to_world = np.asarray(calibration.camera_to_world, dtype=float)
     if (
@@ -112,6 +116,7 @@ def collect_tracks(
     ):
         raise ValueError("Expected calibrated metric optical-axis depth")
 
+    # Follows each object through the video
     tracker = ColorTracker()
     shape = (calibration.height, calibration.width)
     first_timestamp_s = None
@@ -150,6 +155,7 @@ def collect_tracks(
     return positions, first_timestamp_s, last_timestamp_s
 
 
+# Finds the center of an object
 def estimate_cube_center(
     mask: np.ndarray,
     depth_m: np.ndarray,
@@ -180,6 +186,7 @@ def estimate_cube_center(
     return center
 
 
+# Saves guesses for every episode
 def write_rgbd_predictions(
     observation_root: Path, output: Path, method: str = "snapshot"
 ) -> None:

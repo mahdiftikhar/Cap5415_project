@@ -34,9 +34,11 @@ WRIST_CAMERA = "robot0_eye_in_hand"
 WRIST_FOVY_DEG = 77
 
 
+# Creates the table scene with groceries
 class PlanningTabletop(TabletopEnvironment):
     """Physical groceries and invisible geoms reserved for a private planner model."""
 
+    # Sets up the grocery scene
     def __init__(self, *, clutter: bool, controller_configs: dict):
         self.clutter = clutter
         super().__init__(
@@ -47,12 +49,14 @@ class PlanningTabletop(TabletopEnvironment):
             controller_configs=controller_configs,
         )
 
+    # Creates the grocery objects
     def _make_objects(self):
         objects = [factory(name=label) for label, factory in OBJECTS.items()]
         if self.clutter:
             objects.append(CerealObject(name="cereal"))
         return objects
 
+    # Adds hidden shapes for planning
     def _load_model(self):
         super()._load_model()
         for index in range(PROXY_COUNT):
@@ -74,6 +78,7 @@ class PlanningTabletop(TabletopEnvironment):
                 rgba="0 0 0 0",
             )
 
+    # Places objects and picks one to move
     def initial_scene(
         self, seed: int, moved: str
     ) -> tuple[dict[str, Pose], dict[str, Pose]]:
@@ -104,6 +109,7 @@ class PlanningTabletop(TabletopEnvironment):
         )
         return before, after
 
+    # Takes a picture from the hand camera
     def wrist_rgbd(self) -> tuple[Observation, Calibration]:
         """Sample wrist pixels and their current robot-dependent camera pose."""
         frame = capture(
@@ -119,6 +125,7 @@ class PlanningTabletop(TabletopEnvironment):
         return frame, calibration
 
 
+# Opens the grocery scene and closes after
 @contextmanager
 def open_planning_scene(*, clutter=False):
     controller = load_composite_controller_config(robot="Panda")

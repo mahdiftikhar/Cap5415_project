@@ -29,6 +29,7 @@ OPEN = -1.0
 CLOSED = 1.0
 
 
+# Stores the result of returning objects
 @dataclass(frozen=True)
 class RestorationResult:
     episode_id: str
@@ -42,6 +43,7 @@ class RestorationResult:
     time_s: float
 
 
+# Returns a moved object with the robot
 def restore(
     episode: Episode,
     prediction: Prediction,
@@ -50,6 +52,7 @@ def restore(
 ) -> RestorationResult:
     """Initialize a displaced scene once, then drive it using robosuite actions."""
     episode.validate()
+    # Finds the guessed object and checks it
     if prediction.episode_id != episode.episode_id:
         raise ValueError("Prediction must match the episode ID")
     target = next(
@@ -67,6 +70,7 @@ def restore(
     ):
         raise ValueError("Restoration requires the standard timestep and 5 cm cubes")
 
+    # Checks the pickup and return spots
     table_top = np.array(episode.scene.table_top_m)
     center_z = table_top[2] + CUBE_HALF_SIZE_M
     positions = []
@@ -89,6 +93,7 @@ def restore(
         goal[2] = center_z
         positions.append(goal)
 
+    # Checks software and sets up the robot
     current_versions = software_versions()
     for name in ("robosuite", "mujoco"):
         if episode.software.get(name) != current_versions[name]:
@@ -100,6 +105,7 @@ def restore(
     controller["body_parts"]["right"].update(
         input_type="absolute", input_ref_frame="world"
     )
+    # Opens the scene with objects moved
     displaced_poses = {obj.object_id: obj.final_pose for obj in episode.objects}
     with open_environment(
         episode.scene,
@@ -112,6 +118,7 @@ def restore(
         env.apply_poses(displaced_poses, episode.robot_joints_rad)
         env.check_state()
 
+        # Picks up the object and returns it
         failure, lifted_m = _pick_and_place(
             env, target.object_id, *positions, on_frame=on_frame
         )
@@ -119,6 +126,7 @@ def restore(
         moved = next(
             obj for obj in episode.objects if obj.object_id == episode.moved_object_id
         )
+        # Measures how well the object returned
         returned = poses[moved.object_id].position
         position_error_m = float(
             np.linalg.norm(np.subtract(returned, moved.initial_pose.position))
@@ -149,6 +157,7 @@ def restore(
         )
 
 
+# Picks up an object and places it
 def _pick_and_place(
     env: TabletopEnvironment,
     target_id: str,
@@ -171,6 +180,7 @@ def _pick_and_place(
     release = destination + [0, 0, 0.005]
     lifted_m = 0.0
 
+    # Moves the robot one step
     def step(goal: np.ndarray, grip: float) -> None:
         env.step(np.concatenate((goal, rotation_vector, [grip])))
         if (
