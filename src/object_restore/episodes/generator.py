@@ -1,6 +1,7 @@
 """Explicit generation and immutable, checksummed dataset publication."""
 
 import hashlib
+import itertools
 import json
 import math
 import platform
@@ -21,6 +22,9 @@ from object_restore.episodes.schema import (
     canonical_json,
 )
 
+PATHS = ("straight", "detour", "zigzag")
+NEAR_BAND_M = 0.01
+
 
 @dataclass(frozen=True)
 class GeneratorConfig:
@@ -32,6 +36,8 @@ class GeneratorConfig:
     movement_s: float = 2.0
     final_stationary_s: float = 1.0
     observation_hz: int = 15
+    path: str = "straight"
+    near_m: float | None = None
 
     def validate(self) -> None:
         if self.version != 1:
@@ -55,6 +61,10 @@ class GeneratorConfig:
             raise ValueError("Observation rate exceeds physics rate")
         if not self.output:
             raise ValueError("Output directory is required")
+        if self.path not in PATHS:
+            raise ValueError(f"path must be one of {', '.join(PATHS)}")
+        if self.near_m is not None and not 0.005 <= self.near_m <= 0.1:
+            raise ValueError("near_m must be between 0.005 and 0.1")
 
     @classmethod
     def load(cls, path: Path) -> "GeneratorConfig":
@@ -96,11 +106,10 @@ def generate_episode(
     robot_joints: dict[str, float],
     software: dict[str, str],
 ) -> Episode:
-    from object_restore.simulation.environment import DEFAULT_CAMERA, DEFAULT_SCENE
-
     config.validate()
     seed = episode_seed(config.master_seed, index)
     rng = np.random.Generator(np.random.PCG64(seed))
+    path_rng = np.random.Generator(np.random.PCG64([seed, 1]))
     colors = [
         ("red_box", [0.9, 0.05, 0.05, 1]),
         ("green_box", [0.05, 0.8, 0.05, 1]),
@@ -139,35 +148,144 @@ def generate_episode(
             moving.initial_pose.quaternion,
         )
         objects[selected] = replace(moving, final_pose=destination)
-        movement_end = config.initial_stationary_s + config.movement_s
-        duration = movement_end + config.final_stationary_s
-        episode = Episode(
-            schema_version=1,
-            generator_version=1,
-            episode_id=f"episode_{index:04d}",
-            seed=seed,
-            conventions=CONVENTIONS,
-            scene=DEFAULT_SCENE,
-            objects=objects,
-            moved_object_id=moving.object_id,
-            trajectory=[
-                Keyframe(0, moving.initial_pose),
-                Keyframe(config.initial_stationary_s, moving.initial_pose),
-                Keyframe(movement_end, destination),
-                Keyframe(duration, destination),
-            ],
-            duration_s=duration,
-            robot_joints_rad=robot_joints.copy(),
-            camera=DEFAULT_CAMERA,
-            software=software.copy(),
-            generation_config=asdict(config),
+        episode = build_episode(
+            config,
+            index,
+            seed,
+            objects,
+            moving,
+            destination,
+            [],
+            robot_joints,
+            software,
         )
         try:
             episode.validate()
         except ValueError:
             continue
-        return episode
+        if config.path == "straight" and config.near_m is None:
+            return episode
+
+        # Tries different bends for the current scene
+        for _ in range(100):
+            bends = make_bends(config.path, moving.initial_pose, destination, path_rng)
+            episode = build_episode(
+                config,
+                index,
+                seed,
+                objects,
+                moving,
+                destination,
+                bends,
+                robot_joints,
+                software,
+            )
+            try:
+                episode.validate()
+            except ValueError:
+                continue
+            if config.near_m is None or is_near(episode, config.near_m):
+                return episode
+            if config.path == "straight":
+                break
     raise RuntimeError(f"Could not sample a clear trajectory for episode {index}")
+
+
+# Builds one episode from the scene
+def build_episode(
+    config: GeneratorConfig,
+    index: int,
+    seed: int,
+    objects: list[ObjectSpec],
+    moving: ObjectSpec,
+    destination: Pose,
+    bends: list[Pose],
+    robot_joints: dict[str, float],
+    software: dict[str, str],
+) -> Episode:
+    from object_restore.simulation.environment import DEFAULT_CAMERA, DEFAULT_SCENE
+
+    movement_end = config.initial_stationary_s + config.movement_s
+    duration = movement_end + config.final_stationary_s
+    middle = time_bends(
+        [moving.initial_pose, *bends, destination],
+        config.initial_stationary_s,
+        config.movement_s,
+    )
+    return Episode(
+        schema_version=1,
+        generator_version=1,
+        episode_id=f"episode_{index:04d}",
+        seed=seed,
+        conventions=CONVENTIONS,
+        scene=DEFAULT_SCENE,
+        objects=objects,
+        moved_object_id=moving.object_id,
+        trajectory=[
+            Keyframe(0, moving.initial_pose),
+            Keyframe(config.initial_stationary_s, moving.initial_pose),
+            *middle,
+            Keyframe(movement_end, destination),
+            Keyframe(duration, destination),
+        ],
+        duration_s=duration,
+        robot_joints_rad=robot_joints.copy(),
+        camera=DEFAULT_CAMERA,
+        software=software.copy(),
+        generation_config=recorded(config),
+    )
+
+
+# Checks if the path passes close to other objects
+def is_near(episode: Episode, near_m: float) -> bool:
+    return near_m < episode.closest_gap() <= near_m + NEAR_BAND_M
+
+
+# Creates bends in the path of objects
+def make_bends(
+    shape: str, start: Pose, end: Pose, rng: np.random.Generator
+) -> list[Pose]:
+    a = np.array(start.position)
+    b = np.array(end.position)
+    side = np.array([a[1] - b[1], b[0] - a[0], 0.0])
+    if shape == "straight" or not np.any(side):
+        return []
+    side /= np.linalg.norm(side)
+    sign = float(rng.choice([-1, 1]))
+    if shape == "detour":
+        spots = [(0.5, sign * float(rng.uniform(0.05, 0.12)))]
+    else:
+        size = float(rng.uniform(0.03, 0.08))
+        spots = [(0.25, sign * size), (0.5, -sign * size), (0.75, sign * size)]
+    return [
+        Pose((a + t * (b - a) + shift * side).tolist(), start.quaternion.copy())
+        for t, shift in spots
+    ]
+
+
+# Creates time keyframes for bends in the path of objects
+def time_bends(poses: list[Pose], start_s: float, move_s: float) -> list[Keyframe]:
+    gaps = [
+        float(np.linalg.norm(np.subtract(b.position, a.position)))
+        for a, b in itertools.pairwise(poses)
+    ]
+    total = sum(gaps)
+    frames = []
+    time_s = start_s
+    for pose, gap in zip(poses[1:-1], gaps):
+        time_s += move_s * gap / total
+        frames.append(Keyframe(time_s, pose))
+    return frames
+
+
+# Saves the current episode 
+def recorded(config: GeneratorConfig) -> dict:
+    data = asdict(config)
+    if config.path == "straight":
+        del data["path"]
+    if config.near_m is None:
+        del data["near_m"]
+    return data
 
 
 def generate_dataset(config: GeneratorConfig) -> Path:
@@ -202,7 +320,7 @@ def generate_dataset(config: GeneratorConfig) -> Path:
     manifest = {
         "schema_version": 1,
         "generator_version": 1,
-        "config": asdict(config),
+        "config": recorded(config),
         "software": software,
         "episodes": entries,
         "replay_mode": "scripted_kinematic_poses_with_physics_steps",

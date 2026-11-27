@@ -153,3 +153,58 @@ class EpisodeTests(unittest.TestCase):
             self.episode.trajectory[0].pose.position,
             self.episode.trajectory[1].pose.position,
         )
+
+    # Tests bents path generations
+    def test_bent_paths(self):
+        for shape, frames in (("detour", 5), ("zigzag", 7)):
+            config = GeneratorConfig(path=shape)
+            for index in range(1, 21):
+                with self.subTest(shape=shape, index=index):
+                    episode = generate_episode(config, index, {"joint": 0.0}, {})
+                    episode.validate()
+                    self.assertEqual(len(episode.trajectory), frames)
+                    self.assertEqual(episode.generation_config["path"], shape)
+                    times = [frame.time_s for frame in episode.trajectory]
+                    self.assertAlmostEqual(times[-2], 3.0)
+            with TemporaryDirectory() as directory:
+                path = Path(directory) / "regenerated.json"
+                regenerate_episode(episode, path)
+                self.assertEqual(Episode.load(path), episode)
+
+    # Changes path settings and checks if exists
+    def test_path_setting(self):
+        self.assertNotIn("path", self.episode.generation_config)
+        self.assertEqual(len(self.episode.trajectory), 4)
+        with self.assertRaisesRegex(ValueError, "path must be"):
+            GeneratorConfig(path="circle").validate()
+
+    # Tests same ends for different paths
+    def test_paths_share_ends(self):
+        for index in range(1, 11):
+            straight = generate_episode(self.config, index, {"joint": 0.0}, {})
+            for shape in ("detour", "zigzag"):
+                bent = generate_episode(
+                    GeneratorConfig(path=shape), index, {"joint": 0.0}, {}
+                )
+                with self.subTest(shape=shape, index=index):
+                    self.assertEqual(
+                        [(o.initial_pose, o.final_pose) for o in bent.objects],
+                        [(o.initial_pose, o.final_pose) for o in straight.objects],
+                    )
+
+    # Tests near passes and checks their gaps
+    def test_near_passes(self):
+        self.assertNotIn("near_m", self.episode.generation_config)
+        self.assertGreater(self.episode.closest_gap(), 0.015)
+        for near in (0.01, 0.03, 0.06):
+            config = GeneratorConfig(near_m=near)
+            for index in range(1, 6):
+                with self.subTest(near=near, index=index):
+                    episode = generate_episode(config, index, {"joint": 0.0}, {})
+                    self.assertGreater(episode.closest_gap(), near)
+                    self.assertLessEqual(episode.closest_gap(), near + 0.01)
+                    self.assertEqual(episode.generation_config["near_m"], near)
+                    self.assertEqual(episode.margin(), min(near, 0.015))
+        for bad in (0.001, 0.5):
+            with self.assertRaisesRegex(ValueError, "near_m"):
+                GeneratorConfig(near_m=bad).validate()

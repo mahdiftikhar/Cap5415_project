@@ -19,6 +19,7 @@ from object_restore.perception.tracking import ColorTracker, detect_boxes
 CUBE_HALF_HEIGHT_M = 0.025
 TOP_FACE_BAND_M = 0.002
 ENDPOINT_FRACTION = 0.20
+STILL_M = 0.01
 
 
 class RgbdDisplacementPredictor:
@@ -30,59 +31,9 @@ class RgbdDisplacementPredictor:
         observations: Iterable[Observation],
         calibration: Calibration,
     ) -> Prediction:
-        intrinsics = np.asarray(calibration.intrinsic_matrix, dtype=float)
-        camera_to_world = np.asarray(calibration.camera_to_world, dtype=float)
-        if (
-            calibration.depth_convention != "optical_axis_z_m"
-            or intrinsics.shape != (3, 3)
-            or camera_to_world.shape != (4, 4)
-            or not np.isfinite(intrinsics).all()
-            or not np.isfinite(camera_to_world).all()
-            or intrinsics[0, 0] <= 0
-            or intrinsics[1, 1] <= 0
-        ):
-            raise ValueError("Expected calibrated metric optical-axis depth")
-
-        tracker = ColorTracker()
-        shape = (calibration.height, calibration.width)
-        first_timestamp_s = None
-        last_timestamp_s = None
-        positions: dict[tuple[int, str], list[tuple[float, np.ndarray]]] = {}
-        for observation in observations:
-            depth = observation.depth_m
-            if (
-                depth is None
-                or depth.shape != shape
-                or observation.rgb.shape != (*shape, 3)
-            ):
-                raise ValueError(
-                    f"{episode_id}: expected aligned calibrated RGB-D frames"
-                )
-
-            timestamp_s = observation.timestamp_s
-            if not math.isfinite(timestamp_s) or (
-                last_timestamp_s is not None and timestamp_s <= last_timestamp_s
-            ):
-                raise ValueError(f"{episode_id}: observation timestamps must increase")
-            if first_timestamp_s is None:
-                first_timestamp_s = timestamp_s
-            last_timestamp_s = timestamp_s
-
-            for track in tracker.update(detect_boxes(observation.rgb)):
-                center = estimate_cube_center(
-                    track.detection.mask, depth, intrinsics, camera_to_world
-                )
-                if center is None:
-                    continue
-
-                key = (track.track_id, track.detection.color)
-                positions.setdefault(key, []).append((timestamp_s, center))
-
-        if first_timestamp_s is None or last_timestamp_s == first_timestamp_s:
-            raise ValueError(
-                f"{episode_id}: at least two distinct timestamps are needed"
-            )
-
+        positions, first_timestamp_s, last_timestamp_s = collect_tracks(
+            episode_id, observations, calibration
+        )
         assert last_timestamp_s is not None, "A first observation implies a last one"
         window_s = ENDPOINT_FRACTION * (last_timestamp_s - first_timestamp_s)
         start_cutoff_s = first_timestamp_s + window_s
@@ -106,6 +57,97 @@ class RgbdDisplacementPredictor:
 
         _, color, original, final = max(candidates, key=lambda candidate: candidate[0])
         return Prediction(episode_id, f"{color}_box", original.tolist(), final.tolist())
+
+
+class ClipPredictor:
+    # Predicts movement using the whole video
+    def predict(
+        self,
+        episode_id: str,
+        observations: Iterable[Observation],
+        calibration: Calibration,
+    ) -> Prediction:
+        positions, _, _ = collect_tracks(episode_id, observations, calibration)
+        candidates = []
+        for (_, color), samples in positions.items():
+            if len(samples) < 3:
+                continue
+            points = np.array([center for _, center in samples])
+            start = still_part(points)
+            end = still_part(points[::-1])
+            original = np.median(start, axis=0)
+            final = np.median(end, axis=0)
+            moved_m = float(np.linalg.norm(final[:2] - original[:2]))
+            candidates.append((moved_m, color, original, final))
+        if not candidates:
+            raise ValueError(f"{episode_id}: no tracks with enough frames")
+        _, color, original, final = max(candidates, key=lambda c: c[0])
+        return Prediction(episode_id, f"{color}_box", original.tolist(), final.tolist())
+
+
+# Finds the frames where the object is still
+def still_part(points: np.ndarray) -> np.ndarray:
+    home = np.median(points[:3], axis=0)
+    near = np.linalg.norm(points[:, :2] - home[:2], axis=1) <= STILL_M
+    count = len(near) if near.all() else int(np.argmin(near))
+    return points[: max(count, 1)]
+
+
+# Collects object positions in every frame
+def collect_tracks(
+    episode_id: str,
+    observations: Iterable[Observation],
+    calibration: Calibration,
+):
+    intrinsics = np.asarray(calibration.intrinsic_matrix, dtype=float)
+    camera_to_world = np.asarray(calibration.camera_to_world, dtype=float)
+    if (
+        calibration.depth_convention != "optical_axis_z_m"
+        or intrinsics.shape != (3, 3)
+        or camera_to_world.shape != (4, 4)
+        or not np.isfinite(intrinsics).all()
+        or not np.isfinite(camera_to_world).all()
+        or intrinsics[0, 0] <= 0
+        or intrinsics[1, 1] <= 0
+    ):
+        raise ValueError("Expected calibrated metric optical-axis depth")
+
+    tracker = ColorTracker()
+    shape = (calibration.height, calibration.width)
+    first_timestamp_s = None
+    last_timestamp_s = None
+    positions: dict[tuple[int, str], list[tuple[float, np.ndarray]]] = {}
+    for observation in observations:
+        depth = observation.depth_m
+        if (
+            depth is None
+            or depth.shape != shape
+            or observation.rgb.shape != (*shape, 3)
+        ):
+            raise ValueError(f"{episode_id}: expected aligned calibrated RGB-D frames")
+
+        timestamp_s = observation.timestamp_s
+        if not math.isfinite(timestamp_s) or (
+            last_timestamp_s is not None and timestamp_s <= last_timestamp_s
+        ):
+            raise ValueError(f"{episode_id}: observation timestamps must increase")
+        if first_timestamp_s is None:
+            first_timestamp_s = timestamp_s
+        last_timestamp_s = timestamp_s
+
+        for track in tracker.update(detect_boxes(observation.rgb)):
+            center = estimate_cube_center(
+                track.detection.mask, depth, intrinsics, camera_to_world
+            )
+            if center is None:
+                continue
+
+            key = (track.track_id, track.detection.color)
+            positions.setdefault(key, []).append((timestamp_s, center))
+
+    if first_timestamp_s is None or last_timestamp_s == first_timestamp_s:
+        raise ValueError(f"{episode_id}: at least two distinct timestamps are needed")
+    return positions, first_timestamp_s, last_timestamp_s
 
 
 def estimate_cube_center(
@@ -138,7 +180,9 @@ def estimate_cube_center(
     return center
 
 
-def write_rgbd_predictions(observation_root: Path, output: Path) -> None:
+def write_rgbd_predictions(
+    observation_root: Path, output: Path, method: str = "snapshot"
+) -> None:
     """Write evaluator-ready predictions from episode-named observation caches."""
     episode_caches = sorted(observation_root.glob("episode_*"))
     if not episode_caches:
@@ -146,7 +190,7 @@ def write_rgbd_predictions(observation_root: Path, output: Path) -> None:
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Prediction file already exists: {output}")
 
-    predictor = RgbdDisplacementPredictor()
+    predictor = ClipPredictor() if method == "clip" else RgbdDisplacementPredictor()
     predictions = []
     for cache in episode_caches:
         calibration, observations = load_observations(cache)
@@ -157,7 +201,7 @@ def write_rgbd_predictions(observation_root: Path, output: Path) -> None:
     payload = canonical_json(
         {
             "schema_version": 1,
-            "predictor": "rgbd_color_tracks",
+            "predictor": "rgbd_color_clip" if method == "clip" else "rgbd_color_tracks",
             "predictions": predictions,
         }
     )

@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 CONVENTIONS = "world_xyz_m; time_s; quaternion_wxyz; object_body_origin"
+SAFE_GAP_M = 0.015
 
 
 @dataclass(frozen=True)
@@ -181,7 +182,23 @@ class Episode:
             for other in stationary[index + 1 :]:
                 check_segment_clearance(obj.initial_pose, obj.initial_pose, obj, other)
             for start, end in itertools.pairwise(poses):
-                check_segment_clearance(start, end, moving, obj)
+                check_segment_clearance(start, end, moving, obj, self.margin())
+
+    # Gets the allowed gap between objects
+    def margin(self) -> float:
+        near = self.generation_config.get("near_m")
+        return SAFE_GAP_M if near is None else min(SAFE_GAP_M, near)
+
+    # Finds the closest gap between objects on the path
+    def closest_gap(self) -> float:
+        moving = next(o for o in self.objects if o.object_id == self.moved_object_id)
+        poses = [frame.pose for frame in self.trajectory]
+        return min(
+            segment_gap(start, end, moving, other)
+            for other in self.objects
+            if other is not moving
+            for start, end in itertools.pairwise(poses)
+        )
 
     def save(self, path: Path) -> None:
         self.validate()
@@ -252,8 +269,18 @@ def validate_placement(scene: Scene, obj: ObjectSpec, pose: Pose) -> None:
 
 
 def check_segment_clearance(
-    start: Pose, end: Pose, moving: ObjectSpec, other: ObjectSpec
+    start: Pose,
+    end: Pose,
+    moving: ObjectSpec,
+    other: ObjectSpec,
+    margin: float = SAFE_GAP_M,
 ) -> None:
+    if segment_gap(start, end, moving, other) <= margin:
+        raise ValueError("Object trajectory overlaps another object's safety margin")
+
+
+# Finds the gap between objects along one path segment
+def segment_gap(start: Pose, end: Pose, moving: ObjectSpec, other: ObjectSpec) -> float:
     a, b = np.array(start.position[:2]), np.array(end.position[:2])
     point = np.array(other.initial_pose.position[:2])
     delta = b - a
@@ -263,8 +290,5 @@ def check_segment_clearance(
         else 0
     )
     distance = np.linalg.norm(point - (a + fraction * delta))
-    clearance = (
-        math.hypot(*moving.half_size_m[:2]) + math.hypot(*other.half_size_m[:2]) + 0.015
-    )
-    if distance <= clearance:
-        raise ValueError("Object trajectory overlaps another object's safety margin")
+    radii = math.hypot(*moving.half_size_m[:2]) + math.hypot(*other.half_size_m[:2])
+    return float(distance - radii)

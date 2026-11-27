@@ -3,7 +3,10 @@ import unittest
 import numpy as np
 
 from object_restore.observations.camera import Calibration, Observation
-from object_restore.perception.displacement import RgbdDisplacementPredictor
+from object_restore.perception.displacement import (
+    ClipPredictor,
+    RgbdDisplacementPredictor,
+)
 
 
 class RgbdDisplacementTests(unittest.TestCase):
@@ -54,3 +57,19 @@ class RgbdDisplacementTests(unittest.TestCase):
         end = Observation(1.0, frame.rgb, np.zeros((80, 100)))
         with self.assertRaisesRegex(ValueError, "usable depth at both endpoints"):
             self.predictor.predict("example", [frame, end], self.calibration)
+
+    # Tests clip predictor with late moves
+    def test_clip_handles_late_move(self):
+        steps = [(0.0, 20), (0.1, 20), (0.2, 20), (0.3, 20)]
+        steps += [(0.5, 25), (0.8, 30), (0.9, 35), (1.0, 40)]
+        observations = [self.observation(t, x) for t, x in steps]
+
+        snapshot = self.predictor.predict("example", observations, self.calibration)
+        clip = ClipPredictor().predict("example", observations, self.calibration)
+
+        self.assertEqual(clip.observable_id, "green_box")
+        np.testing.assert_allclose(clip.original_position_m, [0.0225, 0.3275, 0.975])
+        np.testing.assert_allclose(clip.final_position_m, [0.1225, 0.3275, 0.975])
+        self.assertGreater(
+            abs(snapshot.final_position_m[0] - clip.final_position_m[0]), 0.01
+        )

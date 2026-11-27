@@ -58,6 +58,12 @@ def main(argv: list[str] | None = None) -> None:
     )
     predict.add_argument("--observations", type=Path, required=True)
     predict.add_argument("--output", type=Path, required=True)
+    predict.add_argument(
+        "--method",
+        choices=("snapshot", "clip"),
+        default="snapshot",
+        help="Use start/end frames only, or the whole video",
+    )
     restoration = commands.add_parser(
         "restore", help="Pick and return one cube using saved displacement predictions"
     )
@@ -165,7 +171,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "predict":
         from object_restore.perception.displacement import write_rgbd_predictions
 
-        write_rgbd_predictions(args.observations, args.output)
+        write_rgbd_predictions(args.observations, args.output, args.method)
         print(f"Vision predictions: {args.output}")
     elif args.command == "restore":
         from object_restore.observations.camera import ObservationWriter

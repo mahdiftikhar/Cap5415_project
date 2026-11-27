@@ -1,0 +1,10 @@
+# Moving object takes zigzag path
+version = 1
+master_seed = 5415
+count = 10
+output = "outputs/datasets/zigzag_001"
+initial_stationary_s = 1.0
+movement_s = 2.0
+final_stationary_s = 1.0
+observation_hz = 15
+path = "zigzag"
