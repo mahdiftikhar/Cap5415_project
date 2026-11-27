@@ -128,7 +128,10 @@ class ObservationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not an observation capture"):
                 prepare_observation_directory(output, overwrite=True)
             link = Path(directory) / "link"
-            link.symlink_to(output, target_is_directory=True)
+            try:
+                link.symlink_to(output, target_is_directory=True)
+            except OSError as error:
+                self.skipTest(f"cannot create a symlink here: {error}")
             with self.assertRaisesRegex(ValueError, "symlink"):
                 prepare_observation_directory(link, overwrite=True)
 

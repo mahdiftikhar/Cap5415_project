@@ -64,6 +64,7 @@ class RenderFrameTests(unittest.TestCase):
 class ViewerTests(unittest.TestCase):
     def setUp(self) -> None:
         self.enterContext(patch.object(sys, "argv", ["viewer.py"]))
+        self.enterContext(patch.object(sys, "platform", "darwin"))
 
     def test_displacement_handoff_uses_interactive_script(self) -> None:
         for camera_flags in ([], ["--egocentric"]):
@@ -83,8 +84,7 @@ class ViewerTests(unittest.TestCase):
                 self.assertEqual(
                     sys.argv, ["mjpython", str(script), "--interactive", *camera_flags]
                 )
-                if sys.platform == "darwin":
-                    self.assertEqual(os.environ["MUJOCO_GL"], "cgl")
+                self.assertEqual(os.environ["MUJOCO_GL"], "cgl")
                 launch.assert_called_once_with("/demo/mjpython", run_name="__main__")
 
     def test_missing_launcher_does_not_change_process_state(self) -> None:
@@ -143,6 +143,46 @@ class ViewerTests(unittest.TestCase):
                 sys.argv, ["mjpython", "-m", "robosuite.demos.demo_random_action"]
             )
             launch.assert_called_once_with("/demo/mjpython", run_name="__main__")
+
+
+class WindowsViewerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.enterContext(patch.object(sys, "platform", "win32"))
+        self.which = self.enterContext(patch.object(viewer.shutil, "which"))
+        self.enterContext(patch.dict(os.environ))
+
+    def test_demo_runs(self) -> None:
+        with (
+            patch.object(sys, "argv", ["viewer.py"]),
+            patch.object(viewer.runpy, "run_module") as launch,
+        ):
+            viewer.main()
+
+            launch.assert_called_once_with(
+                "robosuite.demos.demo_random_action",
+                run_name="__main__",
+                alter_sys=True,
+            )
+        self.which.assert_not_called()
+        self.assertNotIn("DYLD_FALLBACK_LIBRARY_PATH", os.environ)
+
+    def test_displace_runs(self) -> None:
+        script = Path(viewer.__file__).with_name("displace_object.py").resolve()
+        env_before = os.environ.copy()
+        for camera_flags in ([], ["--egocentric"]):
+            with (
+                self.subTest(camera_flags=camera_flags),
+                patch.object(viewer.runpy, "run_path") as launch,
+                patch.object(sys, "argv", ["viewer.py", "--displace", *camera_flags]),
+            ):
+                viewer.main()
+
+                self.assertEqual(
+                    sys.argv, [str(script), "--interactive", *camera_flags]
+                )
+                launch.assert_called_once_with(str(script), run_name="__main__")
+        self.which.assert_not_called()
+        self.assertEqual(dict(os.environ), env_before)
 
 
 if __name__ == "__main__":

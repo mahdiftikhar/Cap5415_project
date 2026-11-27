@@ -1,4 +1,4 @@
-"""Launch the robosuite demo or displacement viewer through macOS mjpython."""
+"""Launch the robosuite demo or displacement viewer."""
 
 import argparse
 import os
@@ -39,6 +39,9 @@ def main() -> None:
         sys.argv = [str(script), "--interactive", "--side-by-side"]
         runpy.run_path(str(script), run_name="__main__")
         return
+    if sys.platform != "darwin":
+        run_here(displace=arguments.displace, egocentric=arguments.egocentric)
+        return
     mjpython_path = shutil.which("mjpython")
     if mjpython_path is None:
         raise FileNotFoundError("mjpython not found; run uv sync --locked first")
@@ -57,13 +60,26 @@ def main() -> None:
     sys.argv = ["mjpython", "-m", "robosuite.demos.demo_random_action"]
     if arguments.displace:
         # Native offscreen CGL can coexist with the macOS viewer UI thread.
-        if sys.platform == "darwin":
-            os.environ["MUJOCO_GL"] = "cgl"
+        os.environ["MUJOCO_GL"] = "cgl"
         script = Path(__file__).with_name("displace_object.py").resolve()
         sys.argv = ["mjpython", str(script), "--interactive"]
         if arguments.egocentric:
             sys.argv.append("--egocentric")
     runpy.run_path(mjpython_path, run_name="__main__")
+
+
+def run_here(*, displace: bool, egocentric: bool) -> None:
+    if not displace:
+        sys.argv = ["demo_random_action"]
+        runpy.run_module(
+            "robosuite.demos.demo_random_action", run_name="__main__", alter_sys=True
+        )
+        return
+    script = Path(__file__).with_name("displace_object.py").resolve()
+    sys.argv = [str(script), "--interactive"]
+    if egocentric:
+        sys.argv.append("--egocentric")
+    runpy.run_path(str(script), run_name="__main__")
 
 
 if __name__ == "__main__":
