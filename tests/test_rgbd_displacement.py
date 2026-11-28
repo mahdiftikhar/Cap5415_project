@@ -51,6 +51,28 @@ class RgbdDisplacementTests(unittest.TestCase):
         )
         np.testing.assert_allclose(prediction.final_position_m, [0.1225, 0.3275, 0.975])
 
+    def test_instance_mode_selects_the_moving_red_cube(self):
+        steps = [(0.0, 20), (0.1, 20), (0.2, 20), (0.3, 20)]
+        steps += [(0.4, 25), (0.5, 30), (0.6, 35), (0.7, 40)]
+        steps += [(0.8, 40), (0.9, 40), (1.0, 40)]
+        observations = []
+        for t, x in steps:
+            frame = self.observation(t, x)
+            frame.rgb[30:40, x : x + 10] = (220, 20, 20)
+            observations.append(frame)
+
+        for predictor_class in (RgbdDisplacementPredictor, ClipPredictor):
+            with self.subTest(predictor=predictor_class.__name__):
+                predictor = predictor_class(tracking="instance")
+                prediction = predictor.predict("example", observations, self.calibration)
+                self.assertRegex(prediction.observable_id or "", r"^red_track_\d+$")
+                np.testing.assert_allclose(
+                    prediction.original_position_m, [0.0225, 0.3275, 0.975]
+                )
+                np.testing.assert_allclose(
+                    prediction.final_position_m, [0.1225, 0.3275, 0.975]
+                )
+
     # Tests missing distance is rejected
     def test_rejects_missing_depth_and_unusable_endpoint_depth(self):
         frame = self.observation(0.0, 20)

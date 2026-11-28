@@ -110,6 +110,10 @@ has one box of each color. Missing detections leave a gap in the visual trail
 and the ID is reused when the color reappears. Same-colored objects and similarly
 colored backgrounds can cause incorrect associations.
 
+For saved RGB-D recordings, `predict --tracking instance` keeps separate
+same-color regions and follows them by their tabletop positions. See
+[prediction modes and labels](docs/DATASET.md#visualize-detections-and-tracks).
+
 ## Return a displaced cube
 
 Follow the [RGB-D capture and prediction steps](docs/DATASET.md#evaluation), then

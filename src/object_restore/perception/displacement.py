@@ -14,17 +14,33 @@ from object_restore.observations.camera import (
     load_observations,
 )
 from object_restore.perception.base import Prediction
-from object_restore.perception.tracking import ColorTracker, detect_boxes
+from object_restore.perception.tracking import (
+    ColorTracker,
+    InstanceTracker,
+    detect_box_instances,
+    detect_boxes,
+)
 
 CUBE_HALF_HEIGHT_M = 0.025
 TOP_FACE_BAND_M = 0.002
 ENDPOINT_FRACTION = 0.20
 STILL_M = 0.01
+MAX_TRACK_STEP_M = 0.05
+
+
+# Instance IDs belong to one recording. Keep the color in the label.
+def _track_label(tracking: str, track_id: int, color: str) -> str:
+    if tracking == "instance":
+        return f"{color}_track_{track_id}"
+    return f"{color}_box"
 
 
 # Guesses movement from start and end
 class RgbdDisplacementPredictor:
     """Compare 3D cube centers near the start and end of an episode."""
+
+    def __init__(self, *, tracking: str = "color") -> None:
+        self.tracking = tracking
 
     # Guesses which object moved and where
     def predict(
@@ -34,14 +50,14 @@ class RgbdDisplacementPredictor:
         calibration: Calibration,
     ) -> Prediction:
         positions, first_timestamp_s, last_timestamp_s = collect_tracks(
-            episode_id, observations, calibration
+            episode_id, observations, calibration, tracking=self.tracking
         )
         assert last_timestamp_s is not None, "A first observation implies a last one"
         window_s = ENDPOINT_FRACTION * (last_timestamp_s - first_timestamp_s)
         start_cutoff_s = first_timestamp_s + window_s
         end_cutoff_s = last_timestamp_s - window_s
         candidates = []
-        for (_, color), samples in positions.items():
+        for (track_id, color), samples in positions.items():
             start = [center for t, center in samples if t <= start_cutoff_s]
             end = [center for t, center in samples if t >= end_cutoff_s]
             if not start or not end:
@@ -50,19 +66,23 @@ class RgbdDisplacementPredictor:
             original = np.median(start, axis=0)
             final = np.median(end, axis=0)
             displacement_m = float(np.linalg.norm(final[:2] - original[:2]))
-            candidates.append((displacement_m, color, original, final))
+            label = _track_label(self.tracking, track_id, color)
+            candidates.append((displacement_m, label, original, final))
 
         if not candidates:
             raise ValueError(
                 f"{episode_id}: no tracks have usable depth at both endpoints"
             )
 
-        _, color, original, final = max(candidates, key=lambda candidate: candidate[0])
-        return Prediction(episode_id, f"{color}_box", original.tolist(), final.tolist())
+        _, label, original, final = max(candidates, key=lambda candidate: candidate[0])
+        return Prediction(episode_id, label, original.tolist(), final.tolist())
 
 
 # Uses the whole video
 class ClipPredictor:
+    def __init__(self, *, tracking: str = "color") -> None:
+        self.tracking = tracking
+
     # Predicts movement using the whole video
     def predict(
         self,
@@ -70,9 +90,11 @@ class ClipPredictor:
         observations: Iterable[Observation],
         calibration: Calibration,
     ) -> Prediction:
-        positions, _, _ = collect_tracks(episode_id, observations, calibration)
+        positions, _, _ = collect_tracks(
+            episode_id, observations, calibration, tracking=self.tracking
+        )
         candidates = []
-        for (_, color), samples in positions.items():
+        for (track_id, color), samples in positions.items():
             if len(samples) < 3:
                 continue
             points = np.array([center for _, center in samples])
@@ -81,11 +103,12 @@ class ClipPredictor:
             original = np.median(start, axis=0)
             final = np.median(end, axis=0)
             moved_m = float(np.linalg.norm(final[:2] - original[:2]))
-            candidates.append((moved_m, color, original, final))
+            label = _track_label(self.tracking, track_id, color)
+            candidates.append((moved_m, label, original, final))
         if not candidates:
             raise ValueError(f"{episode_id}: no tracks with enough frames")
-        _, color, original, final = max(candidates, key=lambda c: c[0])
-        return Prediction(episode_id, f"{color}_box", original.tolist(), final.tolist())
+        _, label, original, final = max(candidates, key=lambda c: c[0])
+        return Prediction(episode_id, label, original.tolist(), final.tolist())
 
 
 # Finds the frames where the object is still
@@ -101,7 +124,12 @@ def collect_tracks(
     episode_id: str,
     observations: Iterable[Observation],
     calibration: Calibration,
+    *,
+    tracking: str = "color",
 ):
+    if tracking not in ("color", "instance"):
+        raise ValueError(f"Unknown tracking mode: {tracking}")
+
     # Checks the camera settings
     intrinsics = np.asarray(calibration.intrinsic_matrix, dtype=float)
     camera_to_world = np.asarray(calibration.camera_to_world, dtype=float)
@@ -117,7 +145,10 @@ def collect_tracks(
         raise ValueError("Expected calibrated metric optical-axis depth")
 
     # Follows each object through the video
-    tracker = ColorTracker()
+    color_tracker = ColorTracker()
+    instance_tracker = None
+    if tracking == "instance":
+        instance_tracker = InstanceTracker(max_distance_m=MAX_TRACK_STEP_M)
     shape = (calibration.height, calibration.width)
     first_timestamp_s = None
     last_timestamp_s = None
@@ -140,13 +171,29 @@ def collect_tracks(
             first_timestamp_s = timestamp_s
         last_timestamp_s = timestamp_s
 
-        for track in tracker.update(detect_boxes(observation.rgb)):
-            center = estimate_cube_center(
-                track.detection.mask, depth, intrinsics, camera_to_world
-            )
+        if instance_tracker is None:
+            tracks = color_tracker.update(detect_boxes(observation.rgb))
+            centers = [
+                estimate_cube_center(
+                    track.detection.mask, depth, intrinsics, camera_to_world
+                )
+                for track in tracks
+            ]
+        else:
+            located = []
+            centers = []
+            for detection in detect_box_instances(observation.rgb):
+                center = estimate_cube_center(
+                    detection.mask, depth, intrinsics, camera_to_world
+                )
+                if center is not None:
+                    located.append((detection, (float(center[0]), float(center[1]))))
+                    centers.append(center)
+            tracks = instance_tracker.update(located)
+
+        for track, center in zip(tracks, centers, strict=True):
             if center is None:
                 continue
-
             key = (track.track_id, track.detection.color)
             positions.setdefault(key, []).append((timestamp_s, center))
 
@@ -188,7 +235,11 @@ def estimate_cube_center(
 
 # Saves guesses for every episode
 def write_rgbd_predictions(
-    observation_root: Path, output: Path, method: str = "snapshot"
+    observation_root: Path,
+    output: Path,
+    method: str = "snapshot",
+    *,
+    tracking: str = "color",
 ) -> None:
     """Write evaluator-ready predictions from episode-named observation caches."""
     episode_caches = sorted(observation_root.glob("episode_*"))
@@ -197,7 +248,9 @@ def write_rgbd_predictions(
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Prediction file already exists: {output}")
 
-    predictor = ClipPredictor() if method == "clip" else RgbdDisplacementPredictor()
+    predictor_class = ClipPredictor if method == "clip" else RgbdDisplacementPredictor
+    predictor = predictor_class(tracking=tracking)
+    predictor_label = "clip" if method == "clip" else "tracks"
     predictions = []
     for cache in episode_caches:
         calibration, observations = load_observations(cache)
@@ -208,7 +261,7 @@ def write_rgbd_predictions(
     payload = canonical_json(
         {
             "schema_version": 1,
-            "predictor": "rgbd_color_clip" if method == "clip" else "rgbd_color_tracks",
+            "predictor": f"rgbd_{tracking}_{predictor_label}",
             "predictions": predictions,
         }
     )

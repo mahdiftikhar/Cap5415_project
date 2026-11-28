@@ -66,6 +66,12 @@ def main(argv: list[str] | None = None) -> None:
         default="snapshot",
         help="Use start/end frames only, or the whole video",
     )
+    predict.add_argument(
+        "--tracking",
+        choices=("color", "instance"),
+        default="color",
+        help="Track one cube per color (default) or match separate cubes by position",
+    )
     restoration = commands.add_parser(
         "restore", help="Pick and return one cube using saved displacement predictions"
     )
@@ -178,7 +184,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "predict":
         from object_restore.perception.displacement import write_rgbd_predictions
 
-        write_rgbd_predictions(args.observations, args.output, args.method)
+        write_rgbd_predictions(
+            args.observations, args.output, args.method, tracking=args.tracking
+        )
         print(f"Vision predictions: {args.output}")
     # Returns an object with the robot
     elif args.command == "restore":

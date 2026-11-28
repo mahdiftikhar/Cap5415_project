@@ -626,3 +626,9 @@ They describe local observations, not results from every group member's machine.
 - Added [`InstanceTracker`](../src/object_restore/perception/tracking.py).
   It uses tabletop distance to match nearby detections of the same color and
   keeps separate IDs for each object. An ID can survive one missed frame.
+
+## 2026-11-28 — Added instance tracking to the predict command
+
+- Added `predict --tracking instance` to detect separate color regions and
+  track their tabletop positions. The prediction keeps the selected track's
+  color and local ID. Plain `predict` still uses the original color tracker.

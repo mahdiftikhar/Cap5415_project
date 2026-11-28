@@ -59,11 +59,16 @@ The output includes an MP4 with masks, IDs, bounding boxes, and recent center
 trails. It also contains annotated PNGs and a timestamped `tracks.json`.
 Use `--no-video` for PNG and JSON output without ffmpeg.
 
-The `track` and `predict` commands use one detection per color. The perception
-module also provides `detect_box_instances()`, which returns separate regions
+The `track` command and the default `predict` mode use one detection per color.
+The perception module provides `detect_box_instances()`, which returns regions
 of the same color that pass the size filter. `InstanceTracker` takes each
 detection and its tabletop XY position, then matches nearby detections of the
 same color to individual track IDs. It keeps an ID for one missed frame.
+Use `predict --tracking instance` to run this detector and tracker together.
+It matches detections up to 5 cm from their last position and outputs a label
+like `red_track_2` for the selected track. The label is local to a recording.
+The existing identity evaluator and cube restoration expect labels such as
+`red_box`; use the default `--tracking color` for those commands.
 Regions that touch can merge, and objects that pass close together can swap IDs.
 
 ## Evaluation
