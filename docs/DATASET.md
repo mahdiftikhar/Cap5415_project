@@ -59,6 +59,11 @@ The output includes an MP4 with masks, IDs, bounding boxes, and recent center
 trails. It also contains annotated PNGs and a timestamped `tracks.json`.
 Use `--no-video` for PNG and JSON output without ffmpeg.
 
+The `track` and `predict` commands use one detection per color. The perception
+module also provides `detect_box_instances()`, which returns separate regions
+of the same color that pass the size filter. This detector is currently used
+only through the Python API. Regions that touch in the image can merge.
+
 ## Evaluation
 
 The RGB-D baseline receives camera observations and calibration. It predicts

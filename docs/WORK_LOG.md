@@ -613,3 +613,10 @@ They describe local observations, not results from every group member's machine.
   proposes top-down grasps and the evaluator scores position.
 - Locked uv sync, all 50 unit tests, Ruff lint and format checks, ty, and
   `git diff --check` passed.
+
+## 2026-11-28 — Added detection of separate regions with the same color
+
+- Added [`detect_box_instances()`](../src/object_restore/perception/tracking.py)
+  to keep all connected regions that pass the existing size filter. The
+  existing detector still keeps the largest region per color, and both
+  detectors share the same HSV thresholds.

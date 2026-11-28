@@ -34,6 +34,15 @@ class TrackedDetection:
 # Finds each colored object in a picture
 def detect_boxes(rgb: np.ndarray) -> list[Detection]:
     """Find the largest credible connected region of each color in one frame."""
+    return _detect_color_components(rgb, largest_only=True)
+
+
+# Keep every separate region that passes the size filter.
+def detect_box_instances(rgb: np.ndarray) -> list[Detection]:
+    return _detect_color_components(rgb, largest_only=False)
+
+
+def _detect_color_components(rgb: np.ndarray, *, largest_only: bool) -> list[Detection]:
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     min_area = max(1, round(rgb.shape[0] * rgb.shape[1] * 0.00015))
     detections = []
@@ -49,15 +58,20 @@ def detect_boxes(rgb: np.ndarray) -> list[Detection]:
         if count <= 1:
             continue
 
-        label = int(np.argmax(stats[1:, cv2.CC_STAT_AREA])) + 1
-        x, y, width, height, area = (int(value) for value in stats[label])
-        if area < min_area:
-            continue
+        component_ids = range(1, count)
+        if largest_only:
+            largest = int(np.argmax(stats[1:, cv2.CC_STAT_AREA])) + 1
+            component_ids = range(largest, largest + 1)
 
-        cx, cy = (round(float(value)) for value in centers[label])
-        detections.append(
-            Detection(color, labels == label, (x, y, width, height), (cx, cy))
-        )
+        for label in component_ids:
+            x, y, width, height, area = (int(value) for value in stats[label])
+            if area < min_area:
+                continue
+
+            cx, cy = (round(float(value)) for value in centers[label])
+            detections.append(
+                Detection(color, labels == label, (x, y, width, height), (cx, cy))
+            )
 
     return detections
 

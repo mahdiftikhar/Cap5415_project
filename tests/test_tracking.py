@@ -9,7 +9,11 @@ from PIL import Image
 
 from object_restore.cli import main
 from object_restore.observations.camera import Calibration
-from object_restore.perception.tracking import ColorTracker, detect_boxes
+from object_restore.perception.tracking import (
+    ColorTracker,
+    detect_box_instances,
+    detect_boxes,
+)
 
 
 # Creates a test picture with objects
@@ -38,6 +42,19 @@ class TrackingTests(unittest.TestCase):
         self.assertNotIn(
             "red", [detection.color for detection in detect_boxes(scene(None))]
         )
+
+    def test_keeps_both_red_regions_in_instance_detector(self):
+        rgb = scene(12)
+        rgb[40:50, 65:75] = (200, 10, 40)
+
+        instances = [item for item in detect_box_instances(rgb) if item.color == "red"]
+        self.assertCountEqual(
+            [item.bbox_xywh for item in instances],
+            [(12, 40, 12, 12), (65, 40, 10, 10)],
+        )
+        self.assertTrue(all(not item.mask[55, 5] for item in instances))
+        baseline = [item for item in detect_boxes(rgb) if item.color == "red"]
+        self.assertEqual([item.bbox_xywh for item in baseline], [(12, 40, 12, 12)])
 
     # Tests objects keep their number
     def test_preserves_identity_and_breaks_trail_at_missed_detection(self):
