@@ -1,5 +1,6 @@
 """RGB segmentation and track association for the unique-color tabletop scene."""
 
+import math
 from collections import deque
 from dataclasses import dataclass
 
@@ -106,3 +107,67 @@ class ColorTracker:
             tracks.append(TrackedDetection(detection, self._ids[color], tuple(trail)))
 
         return tracks
+
+
+@dataclass
+class _InstanceTrack:
+    color: str
+    xy_m: tuple[float, float]
+    trail_xy: deque[tuple[int, int]]
+    missed_frames: int = 0
+
+
+# Match detections using their positions on the table.
+class InstanceTracker:
+    def __init__(self, *, max_distance_m: float) -> None:
+        if not math.isfinite(max_distance_m) or max_distance_m <= 0:
+            raise ValueError("Tracking distance must be positive and finite")
+        self._max_distance_m = max_distance_m
+        self._tracks: dict[int, _InstanceTrack] = {}
+        self._next_id = 1
+
+    def update(
+        self, detections: list[tuple[Detection, tuple[float, float]]]
+    ) -> list[TrackedDetection]:
+        candidates = []
+        for index, (detection, xy_m) in enumerate(detections):
+            for track_id, track in self._tracks.items():
+                if track.color != detection.color:
+                    continue
+                distance = math.dist(track.xy_m, xy_m)
+                if distance <= self._max_distance_m:
+                    candidates.append((distance, track_id, index))
+
+        # Match the closest pairs first. Use each detection and track once.
+        matches: dict[int, int] = {}
+        matched_ids: set[int] = set()
+        for _, track_id, index in sorted(candidates):
+            if index not in matches and track_id not in matched_ids:
+                matches[index] = track_id
+                matched_ids.add(track_id)
+
+        # Keep an unmatched ID for one missed frame.
+        for track_id in self._tracks.keys() - matched_ids:
+            track = self._tracks[track_id]
+            track.missed_frames += 1
+            track.trail_xy.clear()
+            if track.missed_frames > 1:
+                del self._tracks[track_id]
+
+        tracked = []
+        for index, (detection, xy_m) in enumerate(detections):
+            track_id = matches.get(index)
+            if track_id is None:
+                track_id = self._next_id
+                self._next_id += 1
+                self._tracks[track_id] = _InstanceTrack(
+                    detection.color, xy_m, deque(maxlen=24)
+                )
+
+            track = self._tracks[track_id]
+            track.xy_m = xy_m
+            track.missed_frames = 0
+            track.trail_xy.append(detection.center_xy)
+            tracked.append(TrackedDetection(detection, track_id, tuple(track.trail_xy)))
+
+        return tracked

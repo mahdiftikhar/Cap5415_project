@@ -61,8 +61,10 @@ Use `--no-video` for PNG and JSON output without ffmpeg.
 
 The `track` and `predict` commands use one detection per color. The perception
 module also provides `detect_box_instances()`, which returns separate regions
-of the same color that pass the size filter. This detector is currently used
-only through the Python API. Regions that touch in the image can merge.
+of the same color that pass the size filter. `InstanceTracker` takes each
+detection and its tabletop XY position, then matches nearby detections of the
+same color to individual track IDs. It keeps an ID for one missed frame.
+Regions that touch can merge, and objects that pass close together can swap IDs.
 
 ## Evaluation
 

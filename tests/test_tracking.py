@@ -11,6 +11,7 @@ from object_restore.cli import main
 from object_restore.observations.camera import Calibration
 from object_restore.perception.tracking import (
     ColorTracker,
+    InstanceTracker,
     detect_box_instances,
     detect_boxes,
 )
@@ -70,6 +71,38 @@ class TrackingTests(unittest.TestCase):
 
         self.assertEqual(reappeared[0].track_id, first[0].track_id)
         self.assertEqual(reappeared[0].trail_xy, (reappeared[0].detection.center_xy,))
+
+    def test_instance_tracker_keeps_ids_when_detection_order_changes(self):
+        tracker = InstanceTracker(max_distance_m=0.05)
+        rgb = scene(12)
+        rgb[40:50, 65:75] = (200, 10, 40)
+        left, right = [
+            item for item in detect_box_instances(rgb) if item.color == "red"
+        ]
+
+        first = tracker.update([(left, (0.10, 0.0)), (right, (0.30, 0.0))])
+        second = tracker.update([(right, (0.30, 0.0)), (left, (0.12, 0.0))])
+
+        self.assertNotEqual(first[0].track_id, first[1].track_id)
+        self.assertEqual(
+            [track.track_id for track in second], [first[1].track_id, first[0].track_id]
+        )
+
+    def test_instance_tracker_rejects_jumps_and_expires_missing_ids(self):
+        tracker = InstanceTracker(max_distance_m=0.05)
+        red = detect_boxes(scene(12))[0]
+        first = tracker.update([(red, (0.10, 0.0))])[0]
+        far = tracker.update([(red, (0.30, 0.0))])[0]
+        self.assertNotEqual(first.track_id, far.track_id)
+
+        returned = tracker.update([(red, (0.10, 0.0))])[0]
+        self.assertEqual(returned.track_id, first.track_id)
+        self.assertEqual(returned.trail_xy, (red.center_xy,))
+
+        tracker.update([])
+        tracker.update([])
+        later = tracker.update([(red, (0.10, 0.0))])[0]
+        self.assertNotEqual(later.track_id, first.track_id)
 
     # Tests the object path command
     def test_cli_uses_rgb_frames_without_reading_depth_or_overwriting_output(self):

@@ -620,3 +620,9 @@ They describe local observations, not results from every group member's machine.
   to keep all connected regions that pass the existing size filter. The
   existing detector still keeps the largest region per color, and both
   detectors share the same HSV thresholds.
+
+## 2026-11-28 — Added tracking for objects with the same color
+
+- Added [`InstanceTracker`](../src/object_restore/perception/tracking.py).
+  It uses tabletop distance to match nearby detections of the same color and
+  keeps separate IDs for each object. An ID can survive one missed frame.
