@@ -632,3 +632,9 @@ They describe local observations, not results from every group member's machine.
 - Added `predict --tracking instance` to detect separate color regions and
   track their tabletop positions. The prediction keeps the selected track's
   color and local ID. Plain `predict` still uses the original color tracker.
+
+## 2026-11-28 — Added a two-red-cube scene option
+
+- Added `generate --colors two-red` for scenes with two red cubes and
+  one blue cube. Each red cube has a separate ground-truth label. The default
+  scene uses three distinct colors.

@@ -48,6 +48,30 @@ class EpisodeTests(unittest.TestCase):
                 sum(o.initial_pose != o.final_pose for o in episode.objects), 1
             )
 
+    def test_two_red_scene_keeps_one_mover_and_can_be_regenerated(self):
+        config = replace(self.config, colors="two-red")
+        episode = generate_episode(config, 1, {"joint": 0.0}, {"test": "1"})
+
+        first, second, blue = episode.objects
+        self.assertEqual(
+            [obj.observable_id for obj in episode.objects],
+            ["red_box_1", "red_box_2", "blue_box"],
+        )
+        self.assertEqual(first.rgba, second.rgba)
+        self.assertNotEqual(first.rgba, blue.rgba)
+        self.assertEqual(episode.moved_object_id, self.episode.moved_object_id)
+        self.assertEqual(episode.trajectory, self.episode.trajectory)
+        movers = [
+            obj.object_id for obj in episode.objects if obj.initial_pose != obj.final_pose
+        ]
+        self.assertEqual(movers, [episode.moved_object_id])
+        self.assertNotIn("colors", self.episode.generation_config)
+        self.assertEqual(episode.generation_config["colors"], "two-red")
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "episode.json"
+            regenerate_episode(episode, output)
+            self.assertEqual(Episode.load(output), episode)
+
     # Tests bad positions and times are rejected
     def test_invalid_poses_and_times_rejected(self):
         invalid_poses = [

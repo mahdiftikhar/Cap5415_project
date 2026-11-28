@@ -34,6 +34,10 @@ Replay captures also refuse existing directories by default; add `--overwrite`
 to replace the frames/video in an existing observation cache, or choose a new
 `--output`.
 
+To generate two red cubes and one blue cube for a same-color experiment, use
+`generate --colors two-red` with a fresh output directory.
+See the [dataset guide](docs/DATASET.md#generate-a-dataset).
+
 To capture the same episode from Panda's wrist camera:
 
 ```bash

@@ -29,6 +29,19 @@ uv run python -m object_restore generate --config configs/dataset.toml --count 1
 - The master seed and episode index make sampling repeatable. The generator
   retries scenes where the full path fails the clearance check.
 
+For a same-color experiment, generate two red cubes and one blue cube:
+
+```bash
+uv run python -m object_restore generate --colors two-red --count 1 --output outputs/datasets/two_red_001
+```
+
+The scene still has one mover. The episode records `red_box_1` and
+`red_box_2` separately for ground truth. The equivalent setting is
+`colors = "two-red"`. Replay with RGB-D, then run `predict` with
+`--tracking color` and `--tracking instance` on the same recordings, using
+separate prediction files. Compare the predicted endpoints with the episode
+JSON. The existing evaluator expects the distinct-color identity labels.
+
 ## Replay and observations
 
 ```bash
@@ -138,7 +151,7 @@ Each run saves `summary.json` and `results.csv` (mean, spread, and worst error p
 
 ### Current limits
 
-- Exactly three identical 5 cm cubes, each a different color.
+- Exactly three identical 5 cm cubes. Colors are distinct by default.
 - One cube moves per episode without turning. It moves straight at constant speed
   unless `path` is set.
 - Every default clip lasts 4 seconds. The move starts at 1 second and lasts 2,

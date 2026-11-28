@@ -5,6 +5,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 from object_restore.episodes.generator import (
+    COLOR_PRESETS,
     GeneratorConfig,
     generate_dataset,
     load_dataset,
@@ -27,6 +28,11 @@ def main(argv: list[str] | None = None) -> None:
     generate.add_argument("--config", type=Path, default=Path("configs/dataset.toml"))
     generate.add_argument("--count", type=int)
     generate.add_argument("--output", type=Path)
+    generate.add_argument(
+        "--colors",
+        choices=COLOR_PRESETS,
+        help="Choose three distinct colors (default) or two red cubes and one blue cube",
+    )
     regenerate = commands.add_parser(
         "regenerate", help="Verify and reproduce one episode specification"
     )
@@ -121,6 +127,8 @@ def main(argv: list[str] | None = None) -> None:
             config = replace(config, count=args.count)
         if args.output is not None:
             config = replace(config, output=str(args.output))
+        if args.colors is not None:
+            config = replace(config, colors=args.colors)
         print(f"Finalized dataset: {generate_dataset(config)}")
     # Remakes one episode and checks it
     elif args.command == "regenerate":

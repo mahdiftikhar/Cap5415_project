@@ -23,6 +23,7 @@ from object_restore.episodes.schema import (
 )
 
 PATHS = ("straight", "detour", "zigzag", "erratic")
+COLOR_PRESETS = ("distinct-colors", "two-red")
 NEAR_BAND_M = 0.01
 
 
@@ -39,6 +40,7 @@ class GeneratorConfig:
     observation_hz: int = 15
     path: str = "straight"
     near_m: float | None = None
+    colors: str = "distinct-colors"
 
     # Checks the settings are okay
     def validate(self) -> None:
@@ -65,6 +67,8 @@ class GeneratorConfig:
             raise ValueError("Output directory is required")
         if self.path not in PATHS:
             raise ValueError(f"path must be one of {', '.join(PATHS)}")
+        if self.colors not in COLOR_PRESETS:
+            raise ValueError(f"colors must be one of {', '.join(COLOR_PRESETS)}")
         if self.near_m is not None and not 0.005 <= self.near_m <= 0.1:
             raise ValueError("near_m must be between 0.005 and 0.1")
 
@@ -116,15 +120,18 @@ def generate_episode(
     seed = episode_seed(config.master_seed, index)
     rng = np.random.Generator(np.random.PCG64(seed))
     path_rng = np.random.Generator(np.random.PCG64([seed, 1]))
-    colors = [
+    palette = [
         ("red_box", [0.9, 0.05, 0.05, 1]),
         ("green_box", [0.05, 0.8, 0.05, 1]),
         ("blue_box", [0.05, 0.1, 0.9, 1]),
     ]
+    if config.colors == "two-red":
+        red = palette[0][1]
+        palette[:2] = [("red_box_1", red), ("red_box_2", red.copy())]
     # Rejection sampling is bounded; schema validation checks the full path.
     for _ in range(2000):
         objects = []
-        for index_in_scene, (label, rgba) in enumerate(colors):
+        for index_in_scene, (label, rgba) in enumerate(palette):
             angle = float(rng.uniform(-math.pi, math.pi))
             pose = Pose(
                 [
@@ -333,6 +340,9 @@ def recorded(config: GeneratorConfig) -> dict:
         del data["path"]
     if config.near_m is None:
         del data["near_m"]
+    # Keep the recorded settings for the default scene compatible with old episodes.
+    if config.colors == "distinct-colors":
+        del data["colors"]
     return data
 
 
