@@ -2,6 +2,7 @@
 
 import unittest
 from dataclasses import replace
+from unittest.mock import patch
 
 import numpy as np
 
@@ -52,6 +53,48 @@ class RestorationTests(unittest.TestCase):
         self.assertEqual(result.failure, "no_grasp:grasp")
         self.assertEqual(result.lifted_m, 0)
         self.assertGreater(result.position_error_m, 0.02)
+
+    def test_instance_prediction_returns_the_correct_red_cube(self):
+        episode = self.two_red_episode()
+        prediction = replace(oracle_prediction(episode), observable_id="red_track_9")
+
+        result = restore(episode, prediction)
+
+        self.assertTrue(result.success, result)
+        self.assertEqual(result.observable_id, "red_box_1")
+        self.assertLess(result.max_other_cube_shift_m, 0.001)
+
+    def test_instance_prediction_requires_a_same_color_cube_near_pickup(self):
+        episode = self.two_red_episode()
+        prediction = replace(oracle_prediction(episode), observable_id="blue_track_1")
+        with self.assertRaisesRegex(ValueError, "one same-color cube near pickup"):
+            restore(episode, prediction)
+
+    def test_instance_prediction_rejects_two_pickup_matches(self):
+        episode = self.two_red_episode()
+        first, second, _ = episode.objects
+        pickup = np.mean(
+            [first.final_pose.position, second.final_pose.position], axis=0
+        ).tolist()
+        prediction = replace(
+            oracle_prediction(episode),
+            observable_id="red_track_1",
+            final_position_m=pickup,
+        )
+        # Widen the match radius so both red cubes are plausible.
+        with (
+            patch("object_restore.simulation.restoration.PICKUP_MATCH_TOLERANCE_M", 0.2),
+            self.assertRaisesRegex(ValueError, "one same-color cube near pickup"),
+        ):
+            restore(episode, prediction)
+
+    def two_red_episode(self):
+        return generate_episode(
+            GeneratorConfig(colors="two-red"),
+            1,
+            self.episode.robot_joints_rad,
+            self.episode.software,
+        )
 
     # Tests off table pickups are rejected
     def test_rejects_off_table_pickup(self):

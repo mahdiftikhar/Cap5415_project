@@ -141,6 +141,10 @@ This controller is for the simulated upright 5 cm cubes. It uses a fixed
 top-down grasp and the known table height. It restores the cube's position
 and leaves its original yaw unscored.
 
+For a two-red scene, use the same command with the episode JSON and the
+prediction file from `predict --tracking instance`. Add `--capture` to record
+the return as `video.mp4` in a fresh capture directory.
+
 ## Path shapes and near passes
 
 Set `path` in a dataset config to `straight` (default), `detour`, `zigzag`, or

@@ -638,3 +638,9 @@ They describe local observations, not results from every group member's machine.
 - Added `generate --colors two-red` for scenes with two red cubes and
   one blue cube. Each red cube has a separate ground-truth label. The default
   scene uses three distinct colors.
+
+## 2026-11-28 — Connected instance predictions to cube restoration
+
+- Restoration resolves a track label to the same-color cube near the predicted
+  pickup in the displaced simulator scene. The existing Panda controller uses
+  the predicted pickup and return positions.

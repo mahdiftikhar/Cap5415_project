@@ -80,8 +80,10 @@ same color to individual track IDs. It keeps an ID for one missed frame.
 Use `predict --tracking instance` to run this detector and tracker together.
 It matches detections up to 5 cm from their last position and outputs a label
 like `red_track_2` for the selected track. The label is local to a recording.
-The existing identity evaluator and cube restoration expect labels such as
-`red_box`; use the default `--tracking color` for those commands.
+The existing identity evaluator expects labels such as `red_box`.
+For cube restoration, pass the instance prediction to `restore`. It looks up
+a unique same-color cube within 2 cm of the predicted pickup in the displaced
+simulator scene. The predicted positions still guide pickup and return.
 Regions that touch can merge, and objects that pass close together can swap IDs.
 
 ## Evaluation

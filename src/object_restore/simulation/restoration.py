@@ -1,5 +1,7 @@
 """Pick up one cube with the Panda and return it to the predicted world position."""
 
+import math
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -7,7 +9,7 @@ import numpy as np
 from robosuite.controllers import load_composite_controller_config
 
 from object_restore.episodes.generator import software_versions
-from object_restore.episodes.schema import Episode, vector
+from object_restore.episodes.schema import Episode, ObjectSpec, vector
 from object_restore.perception.base import Prediction
 from object_restore.simulation.environment import (
     DEFAULT_SCENE,
@@ -27,6 +29,39 @@ WAYPOINT_STEP_M = 0.006
 WAYPOINT_TOLERANCE_M = 0.015
 OPEN = -1.0
 CLOSED = 1.0
+PICKUP_MATCH_TOLERANCE_M = 0.02
+
+
+def _resolve_target(
+    episode: Episode, label: str | None, pickup_xy: np.ndarray
+) -> ObjectSpec:
+    for obj in episode.objects:
+        if obj.observable_id == label:
+            return obj
+
+    track = (
+        re.fullmatch(r"([a-z]+)_track_[1-9][0-9]*", label)
+        if isinstance(label, str)
+        else None
+    )
+    if track is None:
+        raise ValueError("Prediction must identify one observable cube in the episode")
+
+    # Use the displaced scene to identify the cube for simulator contact checks.
+    # The robot still uses the predicted pickup and return positions.
+    color_label = f"{track[1]}_box"
+    matches = [
+        obj
+        for obj in episode.objects
+        if (
+            obj.observable_id == color_label
+            or obj.observable_id.startswith(f"{color_label}_")
+        )
+        and math.dist(obj.final_pose.position[:2], pickup_xy) <= PICKUP_MATCH_TOLERANCE_M
+    ]
+    if len(matches) != 1:
+        raise ValueError("Instance prediction must match one same-color cube near pickup")
+    return matches[0]
 
 
 # Stores the result of returning objects
@@ -55,16 +90,6 @@ def restore(
     # Finds the guessed object and checks it
     if prediction.episode_id != episode.episode_id:
         raise ValueError("Prediction must match the episode ID")
-    target = next(
-        (
-            obj
-            for obj in episode.objects
-            if obj.observable_id == prediction.observable_id
-        ),
-        None,
-    )
-    if target is None:
-        raise ValueError("Prediction must identify one observable cube in the episode")
     if episode.scene.timestep_s != DEFAULT_SCENE.timestep_s or any(
         obj.half_size_m != [CUBE_HALF_SIZE_M] * 3 for obj in episode.objects
     ):
@@ -92,6 +117,8 @@ def restore(
         # Use the known cube height to keep the open fingers above the table.
         goal[2] = center_z
         positions.append(goal)
+
+    target = _resolve_target(episode, prediction.observable_id, positions[0][:2])
 
     # Checks software and sets up the robot
     current_versions = software_versions()
