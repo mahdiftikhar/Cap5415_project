@@ -117,6 +117,10 @@ passes at 1, 3, and 6 cm, then scores both methods. Options:
 | `--count` | 10 | Episodes per setup |
 | `--hz` | 5 | Camera frames per second |
 | `--restore` | off | Have the robot return each object for both methods |
+| `--sweep` | off | Test move start times from 0.1 to 1.9 s instead of path shapes |
+| `--wrist` | off | Record with the robot hand camera instead of the fixed camera |
+
+Each run saves `summary.json` and `results.csv` (mean, spread, and worst error per setup).
 
 ## Dataset limitations and possible extensions
 

@@ -150,7 +150,8 @@ To run every path setup, score both methods, and have the robot return each obje
 uv run python scripts/path_experiment.py --restore --output outputs/experiments/paths_004
 ```
 
-Use a new `--output` folder each run. Scores are saved in its `summary.json`.
+Use a new `--output` folder each run. Scores are saved in its `summary.json` and
+`results.csv`. Add `--sweep` to test when the move starts instead of path shapes.
 See [path settings](docs/DATASET.md#path-shapes-and-near-passes).
 
 ## Exploratory demos

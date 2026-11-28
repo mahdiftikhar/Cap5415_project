@@ -5,11 +5,12 @@
 \usepackage{amsmath}
 \usepackage{graphicx}
 \usepackage[colorlinks=true,allcolors=blue]{hyperref}
+\usepackage{graphicx}
 
 \newcommand{\pending}[1]{\textit{[#1]}}
 
 \title{Putting Objects Back: Vision-Guided Tabletop Restoration}
-\author{\pending{Student names}}
+\author{Mahd Qureshi, Logan Flickinger, Raneen Baransi, Sophia Georgieva, Mahad Mohtashim}
 \date{CAP5415 --- Fall 2026}
 
 \begin{document}
@@ -24,16 +25,12 @@ implemented method, the evaluated scenes, and the main finding.}
 
 The goal of this project is to build a robot that notices when objects on a
 table move, keeps track of their identities, and returns them to their
-original locations using wrist-mounted RGB-D. Knowing where something is
-now gives the robot a pickup location. Remembering which object it is gives
+original locations using a wrist mounted RGB-D camera and an external camera. Knowing where something is
+gives the robot a pickup location. Recalling which object it is gives
 the robot the correct return location.
 
-We have an initial simulated tabletop setup with a Franka Panda, a wrist
-camera, and single-object displacement and return demonstrations. We plan
-to study harder scenes by varying how many objects move, the paths they
-take, and how similar they look. If two objects swap places, the same
-locations may still be occupied even though each object is in the wrong
-place. The swap also gives the robot two occupied destinations to resolve.
+We built a simulated tabletop setup with a Franka Panda arm, a external camera, and a wrist camera, along with object displacement and return demonstrations. We then studied harder scenes by varying how many objects move, the paths they take, and how similar they look. If two objects swap places, the same
+locations may still be occupied even though each object is in the wrong place. The swap also gives the robot two occupied destinations to resolve.
 
 \pending{State the final contribution once we know which scenes were built
 and evaluated. Add related-work citations where they support the problem
@@ -41,20 +38,37 @@ and approach.}
 
 \section{Method}
 
-\pending{Describe the pipeline we actually implement. Add a diagram showing
-which outputs pass from vision to manipulation.}
 
-\begin{itemize}
-  \item \pending{Reference scene. Explain how wrist RGB-D is captured and
-  how original object identities and 3D locations are stored.}
-  \item \pending{Detection and tracking. Explain how objects are detected
-  and associated across frames or between scans. Describe how the pipeline
-  decides which objects need to be returned.}
-  \item \pending{Robot movement. Explain how the robot chooses a grasp,
-  orders multiple returns, and handles occupied destinations.}
-  \item \pending{Placement verification. Explain what the wrist camera
-  checks after the robot puts an object down.}
-\end{itemize}
+The robot arm is designed to notice whenever an object moves and then attempts to return it to its original position. To do this, the robot must have a unique way of identifying each object and be able to determine what position it moved from and where it is moved. The robot has to be able to identify, detect, and track the objects to accomplish this task. In this project, our goal is to establish a baseline for the robot arm to adjust object positions, then to continue to alter the environment, movements, and objects to see how the robot is affected based on these factors.   
+
+There are two versions of our proposed system we tested on, which follow the same pipeline but differ in the environment setup. The first version uses simple colored cubes, which each have a separate assigned color to them. The RGB-D camera records a video of object movement, and then the video is analyzed by our vision model, where it organizes everything based on color. This version is mainly to establish a baseline for our experiments, considering its simplicity. The next uses random grocery items, such as bananas, bread, milk, and other objects. This simulation is meant to be more complicated and to test the capabilities of the model in determining between pixel color changes and multiple color objects. Instead of a video, the vision model relies on a snapshot picture before and after the objects were moved. This allows for comparison between simpler and more complicated experiments between the two simulations. The vision model must detect and match the objects between the two pictures to adjust them to their original positions. Both simulation setups are in MuJoCo physics simulator with the Robosuite framework, and a simulated Frank Panda robot arm. 
+
+\subsection{Pipeline}
+Essentially, each simulation system has the same four steps in its pipeline. The first is it has a RGB-D record the table, which includes the color and depth images to determine correct placement. The second is it must find each object, determine its position in the 3D table environment, and decide which objects were moved. To determine which object was moved, the model determines its identifier, original position, and its current position before moving it back. Finally, the robot returns the object back to its original position on the table and the system determines whether that was a correct movement. 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\textwidth]{pipeline.png}
+    \caption{(a) Cube baseline pipeline for model analysis on simple vision tasks. (b) Random object
+    pipeline for advanced model testing on complex vision tasks.}
+    \label{fig:pipeline}
+\end{figure}
+
+For the robot arm to move an object back to its original position, a reference scene of the table before any displacement occurred is required, which is accomplished with either a video or snapshot of the table. For the random object simulation, the robot adjusts its arm to a fixed position over the table, so that the camera can take a snapshot of the environment. This snapshot includes object information, its color appearance, and its 3D position. Once the object is moved, the the robot arm returns to the same position, takes another scene snapshot and compares them. In contrast, for the simpler cube pipeline, the reference scene starts at the beginning of the video when the table is still in its original settings, and then adjusts once the scene is finalized. 
+
+
+\subsection{Detection, Tracking, and Movement}
+There are two cameras used for experimenting, the external camera and the RGB-D wrist camera. The external camera is attached to the ceiling of the environment and is used to take snapshots of the table's scenes. The RGB-D wrist camera is attached to the robot arm and is used to analyze the scene from the robot's perspective. 
+
+For the cube pipeline, the way of identifying and analyzing the object positions is fairly straightforward. For each pixel in the cube's region, a depth image is used to determine object position in the 3D space and how far it is from the robot. Therefore, each pixel is converted into a 3D point on the table using each visible side of the cube. Due to the external camera being fixed, the highest points come from the top side of the cube, meaning that the top side is used for analyzing the cube. The median values of the top side are used to find its center, and then shifted down to find the center of the cube. 
+
+Following this way of identifying a cube object, there are two different methods used to find its start and end positions. The first uses the snapshot, which is where the model assumes that the object is still during the first and last $20\%$ of the video, and relies on the median values of the object's position in those frames. The second method is more computationally expensive, and uses the full video clip, and begins at the start of the video recording. For each frame update, it keeps adding frames while the cube is within one centimeter of its starting position, and uses the median value from those frames. Then, it does the same strategy from the end of the video in reverse to find its final position. To determine which object was displaced, it is measured how far the object moved from its original and final positions, and it reports the objects with the most displacement past a normal threshold. 
+
+The randomized object pipeline requires more care when determining how to identify objects and their positions. They are unable to be identified by simplistic colors, so two vision models are used. The first is Grounding DINO which gives the objects names given their type and draws a box in its memory around each object in the scene it identified. Then, SAM 2 outlines the exact pixels that are outside the box the other model drew, and uses the depth image to create a 3D position from those pixels. Objects are matched between the reference and new snapshots by being paired with the same types, similar pairs, and then distance is used to determine displacement for them. The object that has the most displacement is then determined to have moved.
+
+Since all the cube objects are the same, besides color, the robot uses fixed movements. There is the gripper, which is the hand part of the arm, that moves above the cube, grabs it, takes it back to its original position, and releases it there. For the randomized object pipeline, the objects have different shapes and color schemes, so another model, GG-CNN, is needed to look at the depth images of the objects and rank different ways for the gripper to grab the object. Once it is determined how to grab the object, the robot arm uses this method to take the object back to its original position. This planning model has to search for the optimal path for the arm to move to avoid displacing the objects further, which requires RCC-Connect, which is a method for growing two trees of positions to pick from and searching through them. It uses these two trees of positions by searching through them until they meet at an optimal position and then uses that method. 
+
+To verify object placement, the robot adjusts back to its original position and takes a new snapshot of the scene to compare to the original snapshot. The vision model system then finds the object in this new snapshot and compares it to the original reference scene snapshot. Then, it determines if the object is within 2.5 centimeters from the original position, which dictates whether the run was successful or not. If it is farther than that position or cannot be detected, the run is considered a failure. 
 
 \section{Experiments}
 
@@ -119,8 +133,8 @@ what remains open.}
 \subsection{Report}
 \pending{Describe the sections, figures, and analysis you contributed.}
 
-% Enable references when the draft includes citations.
-% \bibliographystyle{alpha}
-% \bibliography{main}
+% add after we decide on references. IMPORTANT!
+\bibliographystyle{alpha}
+\bibliography{main}
 
 \end{document}
