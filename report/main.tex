@@ -93,6 +93,26 @@ setup as a starting point.
 \pending{Record which scenes were implemented, the object types, how the
 displacements were generated, trials per condition, and camera settings.}
 
+\paragraph{Same-color cube experiment.}
+The cube baseline assumes that each cube has a distinct color. To test whether
+it could identify which of two visually identical cubes moved, we changed the
+green cube to red, giving us two identical red cubes and one blue cube. One red
+cube stayed still for one second, moved in a straight line for two seconds,
+and stayed still for one more second. The other cubes stayed in place. We
+recorded one trial with a fixed external RGB-D camera at 5 frames per second
+and ran both trackers on the same recording.
+
+The OpenCV baseline kept the largest connected region for each color. The
+updated detector kept every separate region that passed the same size filter.
+We used depth and camera calibration to estimate where each detected cube
+was on the table. In each frame, the tracker compared those positions with
+the last known positions of tracks of the same color. It matched the closest
+pair first and continued with the remaining pairs, skipping any pair more
+than 5\,cm apart. Each detection and track could be matched only once.
+A matched detection kept the track's ID, and an unmatched detection received
+a new ID. Both methods used the same endpoint estimator,
+which takes median positions over the first and last 20\% of the recording.
+
 \subsection{Evaluation metrics}
 
 \pending{Finalize the metrics and thresholds before scoring the
@@ -103,11 +123,36 @@ the whole scene when several objects move. For identical objects, decide
 how to score physical identity and recovery of the visible arrangement
 separately.}
 
+For the same-color trial, we measured the 3D Euclidean distance between each
+predicted endpoint and the corresponding ground-truth position of the moving
+cube. We scored the robot return separately using the moving cube's settled
+position error and the largest shift of either neighboring cube.
+
 \subsection{Results}
 
 \pending{Add a results table with one row per evaluated condition. Include
 trial counts, perception outcomes, placement errors, and successful
 returns. Add representative wrist-camera frames or tracks.}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Position errors on one two-red-cube RGB-D recording.}
+  \label{tab:same-color-cubes}
+  \begin{tabular}{lrr}
+    \hline
+    Tracker & Start error (mm) & End error (mm) \\
+    \hline
+    Color baseline & 218.18 & 1.65 \\
+    Instance tracker & 2.03 & 1.65 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Using the instance prediction, the Panda returned the moving cube to within
+0.96\,mm of its original position. The other cubes shifted by at most
+0.22\,mm. The restoration code used the displaced simulator scene to match
+the local track label to the unique same-color cube within 2\,cm of the
+predicted pickup. The predicted coordinates guided the pickup and return.
 
 \subsection{Analysis and discussions}
 
@@ -118,6 +163,15 @@ first stage where the system went wrong: detection, identity association,
 localization, grasping, or placement. For swaps, also examine whether the
 robot could free both destinations. Ground the discussion in measured
 results and example frames.}
+
+Between 2.2 and 2.4 seconds, the baseline switched from the stationary red
+cube to the moving red cube while keeping the same ID. Its start estimate
+therefore belonged to the stationary cube. Both trackers ended on the moving
+cube, which explains their identical end errors in
+Table~\ref{tab:same-color-cubes}. The instance tracker preserved the moving
+cube's identity in this trial. When same-color regions touch or one cube
+occludes another, the detections can merge and the tracker can lose or swap
+IDs. This single trial did not measure how often those failures occur.
 
 \section{Conclusion}
 
