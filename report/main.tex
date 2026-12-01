@@ -6,11 +6,12 @@
 \usepackage{graphicx}
 \usepackage[colorlinks=true,allcolors=blue]{hyperref}
 \usepackage{graphicx}
+\usepackage{float}
 
 \newcommand{\pending}[1]{\textit{[#1]}}
 
 \title{Putting Objects Back: Vision-Guided Tabletop Restoration}
-\author{Mahd Qureshi, Logan Flickinger, Raneen Baransi, Sophia Georgieva, Mahad Mohtashim}
+\author{Raneen Baransi, Logan Flickinger, Sophia Georgieva, Mahad Mohtashim, Mahd Qureshi}
 \date{CAP5415 --- Fall 2026}
 
 \begin{document}
@@ -43,10 +44,18 @@ The robot arm is designed to notice whenever an object moves and then attempts t
 
 There are two versions of our proposed system we tested on, which follow the same pipeline but differ in the environment setup. The first version uses simple colored cubes, which each have a separate assigned color to them. The RGB-D camera records a video of object movement, and then the video is analyzed by our vision model, where it organizes everything based on color. This version is mainly to establish a baseline for our experiments, considering its simplicity. The next uses random grocery items, such as bananas, bread, milk, and other objects. This simulation is meant to be more complicated and to test the capabilities of the model in determining between pixel color changes and multiple color objects. Instead of a video, the vision model relies on a snapshot picture before and after the objects were moved. This allows for comparison between simpler and more complicated experiments between the two simulations. The vision model must detect and match the objects between the two pictures to adjust them to their original positions. Both simulation setups are in MuJoCo physics simulator with the Robosuite framework, and a simulated Frank Panda robot arm. 
 
-\subsection{Pipeline}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{setups.png}
+    \caption{Simulated tabletop setups. (a) The cube baseline uses three
+    5\,cm cubes, each with its own color. (b) The random object pipeline
+    uses three random objects.}
+    \label{fig:setups}
+\end{figure}
+
 Essentially, each simulation system has the same four steps in its pipeline. The first is it has a RGB-D record the table, which includes the color and depth images to determine correct placement. The second is it must find each object, determine its position in the 3D table environment, and decide which objects were moved. To determine which object was moved, the model determines its identifier, original position, and its current position before moving it back. Finally, the robot returns the object back to its original position on the table and the system determines whether that was a correct movement. 
 
-\begin{figure}
+\begin{figure}[H]
     \centering
     \includegraphics[width=\textwidth]{pipeline.png}
     \caption{(a) Cube baseline pipeline for model analysis on simple vision tasks. (b) Random object
@@ -57,7 +66,6 @@ Essentially, each simulation system has the same four steps in its pipeline. The
 For the robot arm to move an object back to its original position, a reference scene of the table before any displacement occurred is required, which is accomplished with either a video or snapshot of the table. For the random object simulation, the robot adjusts its arm to a fixed position over the table, so that the camera can take a snapshot of the environment. This snapshot includes object information, its color appearance, and its 3D position. Once the object is moved, the the robot arm returns to the same position, takes another scene snapshot and compares them. In contrast, for the simpler cube pipeline, the reference scene starts at the beginning of the video when the table is still in its original settings, and then adjusts once the scene is finalized. 
 
 
-\subsection{Detection, Tracking, and Movement}
 There are two cameras used for experimenting, the external camera and the RGB-D wrist camera. The external camera is attached to the ceiling of the environment and is used to take snapshots of the table's scenes. The RGB-D wrist camera is attached to the robot arm and is used to analyze the scene from the robot's perspective. 
 
 For the cube pipeline, the way of identifying and analyzing the object positions is fairly straightforward. For each pixel in the cube's region, a depth image is used to determine object position in the 3D space and how far it is from the robot. Therefore, each pixel is converted into a 3D point on the table using each visible side of the cube. Due to the external camera being fixed, the highest points come from the top side of the cube, meaning that the top side is used for analyzing the cube. The median values of the top side are used to find its center, and then shifted down to find the center of the cube. 
@@ -73,26 +81,6 @@ To verify object placement, the robot adjusts back to its original position and 
 \section{Experiments}
 
 \subsection{Dataset}
-
-Candidate scenes for the next phase are listed below. Use the single-object
-setup as a starting point.
-
-\begin{itemize}
-  \item \textbf{Single object moves.} Establish a baseline with one moved
-  object and stationary neighbors.
-  \item \textbf{Multiple objects move.} Displace two distinguishable objects
-  in the same scene and test whether the system finds and returns both.
-  \item \textbf{Different trajectories.} Keep start and end locations
-  fixed while varying how closely the paths pass. Compare the information
-  available from before-and-after views with the information in the full clip.
-  \item \textbf{Objects swap places.} Start with distinguishable objects,
-  then try visually identical instances. Consider a visible-motion case
-  and a case with a brief occlusion.
-\end{itemize}
-
-\pending{Record which scenes were implemented, the object types, how the
-displacements were generated, trials per condition, and camera settings.}
-
 \paragraph{Same-color cube experiment.}
 The cube baseline assumes that each cube has a distinct color. To test whether
 it could identify which of two visually identical cubes moved, we changed the
@@ -113,28 +101,25 @@ A matched detection kept the track's ID, and an unmatched detection received
 a new ID. Both methods used the same endpoint estimator,
 which takes median positions over the first and last 20\% of the recording.
 
+\paragraph{Different trajectories experiment.}
+These experiments test whether the path objects take affects the ability of the vision model system to determine its displacement and adjust its position accordingly. In this test, there is a standard three cubes of varying colors, which are red, blue, and green. Only one cube will be moved here, considering the goal will be to see how the model reacts to the recording, given erratic movement. The recording will be a standard of four seconds and five frames per second, using RGB-D. 
+
+To test various trajectories, four path shapes were created. There is a straight path that moves a cube a given distance in a straight line. A detour path that takes a partial straight path but then changes it in a given direction, ranging 5-12 centimeters off the path. The zigzag path simulates moving the object with three different bends at 3-8 centimeters differences, alternating which side bends, to create the given pattern. The final path style is erratic, which is where an object will randomly bend between 2-5 times, randomly stop and start, and move at randomized speed. These are necessary to see how the different displacements between varied and complicated paths affect the ability of the model system to determine where an object moved and how to return it to its original position. The erratic path test is to take this one step further, and see how the system reacts given a heavily random trajectory. Also, it was tested whether having the cube pass in close proximity to another cube would cause confusion in the model, given various proximity distances of 1, 3, and 6 centimeters.
+
+Given these paths to test, the snapshot and full clip methods were used to test the trajectories. The snapshot method was the main method, which is where the first and last $20\%$ of the recording are used for analyzing the displacement. The full clip method is a baseline full evaluation of the whole recording. The various paths are recorded and tested, so that there are 10 scenes each for evaluation. They are recorded with the external camera and also with the wrist camera to see how the displacement is affected at different angles of the environment.  
+
+
 \subsection{Evaluation metrics}
-
-\pending{Finalize the metrics and thresholds before scoring the
-experiments. Report which moved objects were identified, whether identities
-were preserved, how far the returned objects ended up from their original
-positions, and whether nearby objects were disturbed. Define success for
-the whole scene when several objects move. For identical objects, decide
-how to score physical identity and recovery of the visible arrangement
-separately.}
-
-For the same-color trial, we measured the 3D Euclidean distance between each
+For the same-color experiment, we measured the 3D Euclidean distance between each
 predicted endpoint and the corresponding ground-truth position of the moving
 cube. We scored the robot return separately using the moving cube's settled
 position error and the largest shift of either neighboring cube.
 
+For the different trajectories experiments, the snapshot and full clip methods were compared. The 3D Euclidean distance between each endpoint and the ground-truth start and end positions were taken into account. It was also recorded whether the predictor identified the correct object that was moved, and how much gap there was between other objects. The gap was recorded to see if it had any affect on the ability of the model to differentiate the moved cube. A successful completion was counted if the object was within 2 cm of its original position and if surrounding objects did not move more than 5 mm due to its movement. 
+
 \subsection{Results}
 
-\pending{Add a results table with one row per evaluated condition. Include
-trial counts, perception outcomes, placement errors, and successful
-returns. Add representative wrist-camera frames or tracks.}
-
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \caption{Position errors on one two-red-cube RGB-D recording.}
   \label{tab:same-color-cubes}
@@ -153,6 +138,27 @@ Using the instance prediction, the Panda returned the moving cube to within
 0.22\,mm. The restoration code used the displaced simulator scene to match
 the local track label to the unique same-color cube within 2\,cm of the
 predicted pickup. The predicted coordinates guided the pickup and return.
+
+\begin{table}[H]
+  \centering
+  \caption{Position errors for different trajectories RGB-D external and wrist recordings.}
+  \label{tab:paths}
+  \begin{tabular}{lrrrr}
+    \hline
+    Setup & Closest gap (cm) & Start error (mm) & End error (mm) \\
+    \hline
+    Straight              & 2.0--13.0 & 1.54 / 1.54 & 1.54 / 1.54 & \\
+    Detour (1 bend)       & 2.0--14.7 & 1.54 / 1.54 & 1.54 / 1.54 \\
+    Zigzag (3 bends)      & 2.0--11.5 & 1.54 / 1.54 & 1.54 / 1.54 \\
+    Erratic               & 2.0--11.5 & 2.43 / 1.54 & 1.70 / 1.54 \\
+    Near pass, 1\,cm      & 1.1--2.0  & 1.83 / 1.83 & 1.53 / 1.53 \\
+    Near pass, 3\,cm      & 3.1--3.9  & 1.61 / 1.61 & 1.67 / 1.67 \\
+    Near pass, 6\,cm      & 6.1--6.9  & 1.72 / 1.72 & 1.62 / 1.62 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+The displaced cube was moved back within 2.43 mm of the original position, such that the Panda was able to return the cube in every run. Path trajectory affected the ability of the model to determine its displacement, but had acceptable, minimal error and was still correctly adjusted to its original position. Set path trajectories did not affect error past the acceptable amount, except for in the erratic test where it was much higher for the snapshot method. Passing near another object had little affect as well due to unique colors for each object. 
 
 \subsection{Analysis and discussions}
 
@@ -173,6 +179,8 @@ Table~\ref{tab:same-color-cubes}. The instance tracker preserved the moving
 cube's identity in this trial. When same-color regions touch or one cube
 occludes another, the detections can merge and the tracker can lose or swap
 IDs. This single trial did not measure how often those failures occur.
+
+In the different trajectories experiment, both prediction methods performed well given the complicated paths. When the cube was relatively still at the start and end of the recordings, it was able to perform better than if it was moving still. The snapshot method relies on taking a median of the first and last five frames, so it was able to determine correct position given that the cube was relatively stable in those frames. For most of the tests, specifically the straight, detour, and zigzag path tests, the snapshot and full clip methods had equivalent start and end error. However, on the erratic path test in Table~\ref{tab:paths}, the movement of the object was more randomized, so the snapshot method had more difficulty determining displacement and position. Therefore, the start and end error was higher than the full clip method. To be more precise, the full clip method keeps frames that are within 1 cm of the object's current position, so it is able to be more precise when determining position. A similar trend was noted on the near pass tests, where the start and end error for both methods were equivalent. This is because each object had a distinct color, so there was minimal confusion for the model when classifying the correctly moved object. 
 
 \section{Conclusion}
 
