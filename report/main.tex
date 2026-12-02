@@ -119,7 +119,24 @@ predicted endpoint and the corresponding ground-truth position of the moving
 cube. We scored the robot return separately using the moving cube's settled
 position error and the largest shift of either neighboring cube.
 
-For the different trajectories experiments, the snapshot and full clip methods were compared. The 3D Euclidean distance between each endpoint and the ground-truth start and end positions were taken into account. It was also recorded whether the predictor identified the correct object that was moved, and how much gap there was between other objects. The gap was recorded to see if it had any affect on the ability of the model to differentiate the moved cube. A successful completion was counted if the object was within 2 cm of its original position and if surrounding objects did not move more than 5 mm due to its movement. 
+For the trajectory and frame-rate experiments, identification accuracy was
+the fraction of episodes in which the predicted object matched the moved
+cube. Start and end localization errors were the 3D Euclidean distances to
+the simulator ground truth at each endpoint. A perception trial passed if
+the identity matched and both errors were at most 20\,mm. The trajectory
+experiment also recorded the closest gap between objects along the path.
+
+For cube restoration, we measured the settled object's 3D distance from its
+original position and the largest 3D shift among the other cubes. A return
+passed if the robot grasped the correct cube, lifted it by at least 80\,mm,
+released it onto the tabletop, and completed the motion with at most 20\,mm
+of placement error and 5\,mm of neighboring-cube shift.
+
+For mixed-object restoration, a successful run required selecting the
+correct object and completing the planned return with at most 25\,mm of
+visual placement error, 20\,mm of simulator placement error, and 8\,mm of
+neighbor shift. Visual error used the wrist RGB-D estimates. Simulator
+errors used the settled object positions.
 
 \subsection{Results}
 
@@ -184,21 +201,25 @@ simulator ground truth and final placement error after the cube settled.
   \small
   \setlength{\tabcolsep}{4pt}
   \caption{Frame-rate comparison over ten paired cube episodes per condition.
-  Position errors are means in millimeters.}
+  Errors are in millimeters. Start and end errors are means.}
   \label{tab:frame-rate}
-  \begin{tabular}{rlrrrrr}
+  \begin{tabular}{rlrrrrrr}
     \hline
-    FPS & Method & Correct ID & Start & End & Returns & Placement \\
+    & & & & & & \multicolumn{2}{c}{Placement error} \\
+    FPS & Method & Correct ID & Start & End & Returns & Mean & Max. \\
     \hline
-     1 & Snapshot  & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 \\
-     1 & Full clip & 10/10 & 1.54 & 1.56 & 10/10 & 2.24 \\
-     5 & Snapshot  & 10/10 & 2.43 & 1.70 & 10/10 & 3.38 \\
-     5 & Full clip & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 \\
-    15 & Snapshot  & 10/10 & 2.43 & 1.70 & 10/10 & 3.38 \\
-    15 & Full clip & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 \\
+     1 & Snapshot  & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 & 6.14 \\
+     1 & Full clip & 10/10 & 1.54 & 1.56 & 10/10 & 2.24 & 4.39 \\
+     5 & Snapshot  & 10/10 & 2.43 & 1.70 & 10/10 & 3.38 & 13.29 \\
+     5 & Full clip & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 & 6.14 \\
+    15 & Snapshot  & 10/10 & 2.43 & 1.70 & 10/10 & 3.38 & 13.29 \\
+    15 & Full clip & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 & 6.14 \\
     \hline
   \end{tabular}
 \end{table}
+
+All 60 perception trials met the joint identity and localization criteria.
+The largest neighboring-cube shift across all 60 returns was 0.22\,mm.
 
 \subsubsection{Mixed-object restoration}
 
