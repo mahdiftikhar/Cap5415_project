@@ -312,19 +312,21 @@ bread trial at the same seed reproduced the result. Additional scene seeds
 would be needed to estimate restoration success for each object category.
 
 \section{Conclusion}
+In this project, the goal was to create a simulated robot arm system that detects when an object on a table has been moved, determines its displacement, and returns it to its original position. We managed to succeed in our goal and then continue testing its durability and experimenting with various factors that affect the robot's vision system. Two baseline simulations were used and altered for experiment testing. They were simulated in MuJoCo and Robosuite. The first simulation baseline was the cube setup which tracked colored cubes through RGB-D video. The second simulation was the random object setup which compared before and after images of the tabletop environment using Grounding DINO, GG-CNN, and RRT-Connect. Based on the experiments performed, the cube simulation provided the most reliable results and had the most potential for experimentation. The instance tracker used kept errors under 3 mm in the same color cube experiments, where the color baseline was off by over 200 mm. All of the path trajectories experimented with still kept the error under 2.5 mm of error. However, the randomized erratic path technique caused a higher error for the snapshot method over the full clip method. Whether an object passed closely near another object also did not affect the ability of the system to correctly identify the moved object. It was also concluded that changing the frame rate from the default did not affect which cube was chosen as the displaced object and whether it was returned properly or not. However, on the random object pipeline, it was able to return some of the objects, the can and lemon, but failed on the bread by displacing it 3 mm past acceptable. [Obstacle experiment write]
 
+The main lesson from this project is that it is harder to know which object moved rather than knowing where objects are. This is increasingly difficult because the vision system can detect objects and identify them, but can become increasingly hard to know exactly which object it was that moved, given a variety of factors. This effect was most noticeable when there are multiple identical objects and obstacles present. Specifically, locating a cube with a depth image was accurate in most cases, but as soon as identical objects are introduced, it became very difficult for the system to tell them apart. For the cube setup, the video helped a lot and was actually what helped the system adapt to determine cube identity when there were identical cubes. However, comparing only the beginning and end of a simulation was reliable sometimes but caused issues in experiments that couldn't rely on color alone. Additionally, by creating and learning the cube setup first, it made it easier to determine the faults with the random object setup. As in, the cube setup was able to rely on color alone for the most part, but the random object pipeline introduced variations and patterns that challenged us to create a capable vision system. We also learned how difficult it can be to determine object displacement calculations in a system like this, and how it can be affected by changing the paths and adding in obstacles. The calculations can end up wildly higher than normal or smaller than expected, depending on what happened during the simulation. However, we were able to determine proper guidelines to minimize error and accurately determine object displacement.
+
+There is still potential for future work and further testing of our system. The pipelines can be further explored by testing other factors, such as simulating weather, lighting, shadows, and other real world factors that would occur in the real world. Additional robot arms could be introduced, and they could be trained to determine displacement between shared objects. Additionally, the main way this project can be expanded on is by testing our methodology and experiments on a real robot arm and vision system, instead of on a stationary simulation. By testing our system in the real world, there would be many more experimental factors to consider and potential for future work.
 
 \section{Contribution}
 
-% Each student should describe their own contributions in their submission.
 \subsection{Code}
 \pending{Describe your own implementation, testing, or experiment work.}
 
 \subsection{Report}
 \pending{Describe the sections, figures, and analysis you contributed.}
 
-% add after we decide on references. IMPORTANT!
-\IfFileExists{main.bib}{%
+\IfFileExists{main.bib}{
   \nocite{*}
   \bibliographystyle{plain}
   \bibliography{main}
