@@ -206,3 +206,12 @@ lets the project measure each source of error. GG-CNN permits local CPU
 inference on the Apple Silicon setup and limits grasp angles to top-down yaw.
 Scene association assumes the supplied categories and conservative scene
 bounds. See [setup and evaluation](PLANNING.md).
+
+## D012 — Allow up to six cubes for same-color tests
+
+Adopted on 2026-12-01. The [original dataset](#d006--canonical-tabletop-trajectories-with-separate-camera-observations)
+used three cubes. We added opt-in presets for up to six cubes with one mover.
+Presets let us reuse the existing generator and replay commands instead of
+maintaining a separate experiment script. The two six-cube presets share a
+layout and path so we can test the effect of changing the last cube's color.
+The default still uses three distinct colors.

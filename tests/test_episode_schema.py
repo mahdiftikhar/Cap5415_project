@@ -72,6 +72,34 @@ class EpisodeTests(unittest.TestCase):
             regenerate_episode(episode, output)
             self.assertEqual(Episode.load(output), episode)
 
+    def test_red_count_presets(self):
+        episodes = {}
+        for preset, reds, total in (
+            ("three-red", 3, 5),
+            ("five-red", 5, 6),
+            ("all-red", 6, 6),
+        ):
+            with self.subTest(preset=preset):
+                config = replace(self.config, colors=preset)
+                episode = generate_episode(config, 1, {"joint": 0.0}, {})
+                red_ids = [
+                    obj.object_id
+                    for obj in episode.objects
+                    if obj.observable_id.startswith("red_")
+                ]
+                self.assertEqual(len(episode.objects), total)
+                self.assertEqual(len(red_ids), reds)
+                self.assertIn(episode.moved_object_id, red_ids)
+                episodes[preset] = episode
+
+        five, all_red = episodes["five-red"], episodes["all-red"]
+        self.assertEqual(five.moved_object_id, all_red.moved_object_id)
+        self.assertEqual(five.trajectory, all_red.trajectory)
+        self.assertEqual(
+            [obj.initial_pose for obj in five.objects],
+            [obj.initial_pose for obj in all_red.objects],
+        )
+
     # Tests bad positions and times are rejected
     def test_invalid_poses_and_times_rejected(self):
         invalid_poses = [

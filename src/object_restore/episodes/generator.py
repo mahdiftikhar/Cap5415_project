@@ -23,7 +23,8 @@ from object_restore.episodes.schema import (
 )
 
 PATHS = ("straight", "detour", "zigzag", "erratic")
-COLOR_PRESETS = ("distinct-colors", "two-red")
+RED_COUNTS = {"three-red": 3, "five-red": 5, "all-red": 6}
+COLOR_PRESETS = ("distinct-colors", "two-red", *RED_COUNTS)
 NEAR_BAND_M = 0.01
 
 
@@ -128,6 +129,15 @@ def generate_episode(
     if config.colors == "two-red":
         red = palette[0][1]
         palette[:2] = [("red_box_1", red), ("red_box_2", red.copy())]
+    red_count = RED_COUNTS.get(config.colors)
+    if red_count is not None:
+        red, green, blue = palette
+        palette = [(f"red_box_{i + 1}", red[1].copy()) for i in range(red_count)]
+        palette += {"three-red": [green, blue], "five-red": [blue], "all-red": []}[
+            config.colors
+        ]
+    # Keep the mover in the shared red slots of the two six-cube scenes.
+    mover_slots = len(palette) if red_count is None else min(red_count, 5)
     # Rejection sampling is bounded; schema validation checks the full path.
     for _ in range(2000):
         objects = []
@@ -154,7 +164,7 @@ def generate_episode(
                     final_pose=pose,
                 )
             )
-        selected = int(rng.integers(3))
+        selected = int(rng.integers(mover_slots))
         moving = objects[selected]
         destination = Pose(
             [float(rng.uniform(-0.16, 0.22)), float(rng.uniform(-0.25, 0.25)), 0.825],

@@ -94,9 +94,10 @@ class Episode:
             raise ValueError("Unsupported coordinate conventions")
         if not self.episode_id or type(self.seed) is not int or self.seed < 0:
             raise ValueError("Episode ID and nonnegative integer seed are required")
-        if len(self.objects) != 3 or len({o.object_id for o in self.objects}) != 3:
-            raise ValueError("Exactly three uniquely identified objects are required")
-        if len({o.observable_id for o in self.objects}) != 3:
+        count = len(self.objects)
+        if not 3 <= count <= 6 or len({o.object_id for o in self.objects}) != count:
+            raise ValueError("Three to six uniquely identified objects are required")
+        if len({o.observable_id for o in self.objects}) != count:
             raise ValueError("Observable identities must be unique")
         if self.moved_object_id not in {o.object_id for o in self.objects}:
             raise ValueError("Unknown displaced object")

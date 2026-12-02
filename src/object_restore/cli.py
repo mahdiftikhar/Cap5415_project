@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> None:
     generate.add_argument(
         "--colors",
         choices=COLOR_PRESETS,
-        help="Choose three distinct colors (default) or two red cubes and one blue cube",
+        help="Choose a cube color preset (default: distinct-colors)",
     )
     regenerate = commands.add_parser(
         "regenerate", help="Verify and reproduce one episode specification"

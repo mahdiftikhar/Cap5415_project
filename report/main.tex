@@ -87,8 +87,12 @@ it could identify which of two visually identical cubes moved, we changed the
 green cube to red, giving us two identical red cubes and one blue cube. One red
 cube stayed still for one second, moved in a straight line for two seconds,
 and stayed still for one more second. The other cubes stayed in place. We
-recorded one trial with a fixed external RGB-D camera at 5 frames per second
-and ran both trackers on the same recording.
+recorded one trial per configuration with a fixed external RGB-D camera at
+5 frames per second and ran both trackers on the same recording for each
+trial. We added scenes with three red cubes out of five, five red cubes out
+of six, and six red cubes out of six. The same timing and one-red-cube
+displacement applied to each trial. The two six-cube scenes shared the same
+cube poses and trajectory, with the last cube changed from blue to red.
 
 The OpenCV baseline kept the largest connected region for each color. The
 updated detector kept every separate region that passed the same size filter.
@@ -121,21 +125,24 @@ For the different trajectories experiments, the snapshot and full clip methods w
 
 \begin{table}[H]
   \centering
-  \caption{Position errors on one two-red-cube RGB-D recording.}
+  \caption{Endpoint errors in millimeters, with one RGB-D recording per scene.}
   \label{tab:same-color-cubes}
-  \begin{tabular}{lrr}
+  \begin{tabular}{lrrrr}
     \hline
-    Tracker & Start error (mm) & End error (mm) \\
+    & \multicolumn{2}{c}{Color baseline} & \multicolumn{2}{c}{Instance tracker} \\
+    Red cubes / total & Start & End & Start & End \\
     \hline
-    Color baseline & 218.18 & 1.65 \\
-    Instance tracker & 2.03 & 1.65 \\
+    2 / 3 & 218.18 & 1.65 & 2.03 & 1.65 \\
+    3 / 5 & 473.84 & 511.04 & 2.12 & 2.71 \\
+    5 / 6 & 234.06 & 441.71 & 2.30 & 1.89 \\
+    6 / 6 & 234.06 & 441.71 & 2.30 & 1.89 \\
     \hline
   \end{tabular}
 \end{table}
 
-Using the instance prediction, the Panda returned the moving cube to within
-0.96\,mm of its original position. The other cubes shifted by at most
-0.22\,mm. The restoration code used the displaced simulator scene to match
+In the two-red-cube scene, the Panda used the instance prediction to return
+the moving cube to within 0.96\,mm of its original position. The other cubes
+shifted by at most 0.22\,mm. The restoration code used the displaced scene to match
 the local track label to the unique same-color cube within 2\,cm of the
 predicted pickup. The predicted coordinates guided the pickup and return.
 
@@ -178,7 +185,12 @@ cube, which explains their identical end errors in
 Table~\ref{tab:same-color-cubes}. The instance tracker preserved the moving
 cube's identity in this trial. When same-color regions touch or one cube
 occludes another, the detections can merge and the tracker can lose or swap
-IDs. This single trial did not measure how often those failures occur.
+IDs. In the three larger scenes, both baseline endpoints were closest to a
+stationary red cube. The instance tracker estimated both endpoints within
+3\,mm of the moving cube's ground truth in each scene. The two six-cube
+scenes produced the same measured errors after the last cube changed
+from blue to red. Repeated trials would be needed to estimate
+failure rates.
 
 In the different trajectories experiment, both prediction methods performed well given the complicated paths. When the cube was relatively still at the start and end of the recordings, it was able to perform better than if it was moving still. The snapshot method relies on taking a median of the first and last five frames, so it was able to determine correct position given that the cube was relatively stable in those frames. For most of the tests, specifically the straight, detour, and zigzag path tests, the snapshot and full clip methods had equivalent start and end error. However, on the erratic path test in Table~\ref{tab:paths}, the movement of the object was more randomized, so the snapshot method had more difficulty determining displacement and position. Therefore, the start and end error was higher than the full clip method. To be more precise, the full clip method keeps frames that are within 1 cm of the object's current position, so it is able to be more precise when determining position. A similar trend was noted on the near pass tests, where the start and end error for both methods were equivalent. This is because each object had a distinct color, so there was minimal confusion for the model when classifying the correctly moved object. 
 

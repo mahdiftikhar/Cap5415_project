@@ -10,7 +10,7 @@ The default run writes 10 episodes to `outputs/datasets/dataset_001/`.
 - `manifest.json` lists the episodes, generation settings, software versions,
   and file checksums.
 
-In a replay, you’ll see three cubes on a table. For example, in `episode_0001`
+In a default replay, you’ll see three cubes on a table. For example, in `episode_0001`
 the red cube stays still for 1 second, slides to a new spot over 2 seconds,
 then stays there for 1 second. The other two cubes stay put. Starting poses,
 the moving cube, and its destination are sampled for each episode.
@@ -41,6 +41,11 @@ The scene still has one mover. The episode records `red_box_1` and
 `--tracking color` and `--tracking instance` on the same recordings, using
 separate prediction files. Compare the predicted endpoints with the episode
 JSON. The existing evaluator expects the distinct-color identity labels.
+
+For a larger scene, pass `--colors three-red` (three red, one green, one
+blue), `--colors five-red` (five red, one blue), or `--colors all-red`
+(six red). Each scene moves one red cube. With matching seeds and episode
+indices, the two six-cube presets use the same layout and moving cube.
 
 ## Replay and observations
 
@@ -153,7 +158,7 @@ Each run saves `summary.json` and `results.csv` (mean, spread, and worst error p
 
 ### Current limits
 
-- Exactly three identical 5 cm cubes. Colors are distinct by default.
+- Three to six identical 5 cm cubes. The default scene has three distinct colors.
 - One cube moves per episode without turning. It moves straight at constant speed
   unless `path` is set.
 - Every default clip lasts 4 seconds. The move starts at 1 second and lasts 2,
