@@ -18,24 +18,19 @@
 \maketitle
 
 \begin{abstract}
-\pending{Write after the experiments. Briefly state the problem, the
-implemented method, the evaluated scenes, and the main finding.}
+We studied how a robot arm system can identify objects on a tabletop simulation, and determine object displacement given an object's starting and end positions, then return it to its original position. To do this, we built two simulations in MuJoCo and Robosuite with a Franka Panda arm and RGB-D cameras. The cube simulation uses video tracking to determine displacement while the random object simulation compares before and after snapshot images using Grounding DINO and SAM-2, with GG-CNN and RRT-Connect. We tested various scenarios that included identical objects, various trajectory paths, camera frame rates, and obstacles. Given identical cubes, the instance tracker kept start errors under 3 mm, while the color baseline was off by over 200 mm. For different trajectories, each path type was resolved, including the erratic randomized path, with error under 2.5 mm. Altering the camera frame rate did not ruin the system's ability to return an object, but the random objects were more difficult to adjust. [Insert obstacle summary sentence]  
 \end{abstract}
 
 \section{Introduction}
 
-The goal of this project is to build a robot that notices when objects on a
+The initial goal of this project is to build a robot that notices when objects on a
 table move, keeps track of their identities, and returns them to their
-original locations using a wrist mounted RGB-D camera and an external camera. Knowing where something is
-gives the robot a pickup location. Recalling which object it is gives
-the robot the correct return location.
+original locations using a wrist mounted RGB-D camera and an external camera. Additionally, knowing where something is gives the robot a pickup location and recalling which object it is gives the robot the correct return location. After creating this setup, we aim to test its durability given various experiment environments and factors.
 
-We built a simulated tabletop setup with a Franka Panda arm, a external camera, and a wrist camera, along with object displacement and return demonstrations. We then studied harder scenes by varying how many objects move, the paths they take, and how similar they look. If two objects swap places, the same
+We built a simulated tabletop setup with a Franka Panda arm, an external camera, and a wrist-mounted camera, along with object displacement and return demonstrations. We then studied harder scenes by varying how many objects move, the paths they take, and how similar they look. If two objects swap places, the same
 locations may still be occupied even though each object is in the wrong place. The swap also gives the robot two occupied destinations to resolve.
 
-\pending{State the final contribution once we know which scenes were built
-and evaluated. Add related-work citations where they support the problem
-and approach.}
+There are quite a few factors that need to be taken into account when determining how to approach this problem. Simply locating an object and determining its position is the first step, but there are many factors that can influence the robot's ability to determine position and accurately assess the situation. The robot must also know the original location of an object, so that it can calculate its displacement to return the object. Several factors that can influence a robot's ability to complete this task are the path an object took to reach its destination, object similarity, obstacles, and how the camera assesses the situation. Therefore, this project aims to test many experiment situations given the robot arm tabletop simulation and determine its effectiveness at returning displaced objects.
 
 \section{Method}
 
@@ -274,8 +269,6 @@ would be needed to estimate restoration success for each object category.
 
 \section{Conclusion}
 
-\pending{Summarize what was implemented, what the experiments showed, and
-what remains open.}
 
 \section{Contribution}
 
@@ -288,7 +281,8 @@ what remains open.}
 
 % add after we decide on references. IMPORTANT!
 \IfFileExists{main.bib}{%
-  \bibliographystyle{alpha}
+  \nocite{*}
+  \bibliographystyle{plain}
   \bibliography{main}
 }{}
 
