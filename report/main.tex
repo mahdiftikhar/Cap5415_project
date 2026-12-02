@@ -113,6 +113,27 @@ To test various trajectories, four path shapes were created. There is a straight
 Given these paths to test, the snapshot and full clip methods were used to test the trajectories. The snapshot method was the main method, which is where the first and last $20\%$ of the recording are used for analyzing the displacement. The full clip method is a baseline full evaluation of the whole recording. The various paths are recorded and tested, so that there are 10 scenes each for evaluation. They are recorded with the external camera and also with the wrist camera to see how the displacement is affected at different angles of the environment.  
 
 
+\paragraph{Camera frame-rate experiment.}
+We generated ten four-second MuJoCo episodes using the erratic trajectory
+configuration with master seed 5415. Each scene contained three upright
+5\,cm cubes, one red, one green, and one blue, and one cube followed a
+scripted path with bends, speed changes, and pauses. We replayed each
+episode with the same fixed external camera at 1, 5, and 15 FPS, producing
+30 paired recordings of $640 \times 480$ RGB and metric depth images.
+Each recording included both endpoints and contained 5, 21, or 61 frames,
+respectively. Replay metadata provided frame timestamps and camera
+calibration, while the episode files provided the moved object's identity
+and its original and displaced poses for scoring.
+
+\paragraph{Mixed-object restoration experiment.}
+Each MuJoCo scene contained a can, a lemon, and a bread model. We ran three
+trials at scene seed 5, moving one of the three objects in each trial without
+added clutter. Perception used calibrated wrist RGB-D views of the settled
+table before and after displacement, with a further view to verify placement
+after the robot released the object. Simulator poses supplied ground truth
+for placement and neighboring-object shifts. The repeat bread trial used
+the same seed and layout.
+
 \subsection{Evaluation metrics}
 For the same-color experiment, we measured the 3D Euclidean distance between each
 predicted endpoint and the corresponding ground-truth position of the moving
