@@ -37,6 +37,8 @@ to replace the frames/video in an existing observation cache, or choose a new
 To generate two red cubes and one blue cube for a same-color experiment, use
 `generate --colors two-red` with a fresh output directory.
 See the [dataset guide](docs/DATASET.md#generate-a-dataset).
+The `three-red`, `five-red`, and `all-red` presets add larger scenes
+for comparing the trackers.
 
 To capture the same episode from Panda's wrist camera:
 
@@ -53,7 +55,7 @@ Add `--overwrite` to repeat an existing capture in place:
 uv run python -m object_restore replay --episode outputs/datasets/dataset_001/episode_0001.json --render --depth --egocentric --overwrite
 ```
 
-Each four-second episode has three distinct colored boxes, randomized upright
+Each default four-second episode has three distinct colored boxes, randomized upright
 poses, one straight-line displacement, and one-second holds before and after the
 two-second movement. Seeds derive deterministically from master seed and index.
 Replay uses only recorded scene/pose metadata, advances physics every 2 ms, pins

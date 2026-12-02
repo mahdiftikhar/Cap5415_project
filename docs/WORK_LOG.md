@@ -644,3 +644,15 @@ They describe local observations, not results from every group member's machine.
 - Restoration resolves a track label to the same-color cube near the predicted
   pickup in the displaced simulator scene. The existing Panda controller uses
   the predicted pickup and return positions.
+
+## 2026-12-01 — Tested tracking with more same-color cubes
+
+- Added the presets documented in the [dataset guide](DATASET.md). Generated
+  one episode per preset with
+  `python -m object_restore generate --colors PRESET --count 1 --output ROOT/dataset`.
+  Replayed each with `--render --depth --no-video --observation-hz 5` and ran
+  `predict --tracking color` and `predict --tracking instance` on the same frames.
+- Instance tracking kept both endpoint errors below 3 mm in each new
+  recording. The two six-cube scenes shared a layout and path. The larger
+  scenes were tested through prediction. See the [report](../report/main.tex)
+  and [local metrics](../outputs/red_count_20261201/metrics.json).
