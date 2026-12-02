@@ -4,14 +4,14 @@
 \usepackage[letterpaper,top=2cm,bottom=2cm,left=3cm,right=3cm,marginparwidth=1.75cm]{geometry}
 \usepackage{amsmath}
 \usepackage{graphicx}
-\usepackage[colorlinks=true,allcolors=blue]{hyperref}
+\usepackage[colorlinks=true,allcolors=blue,hypertexnames=false]{hyperref}
 \usepackage{graphicx}
 \usepackage{float}
 
 \newcommand{\pending}[1]{\textit{[#1]}}
 
 \title{Putting Objects Back: Vision-Guided Tabletop Restoration}
-\author{Raneen Baransi, Logan Flickinger, Sophia Georgieva, Mahad Mohtashim, Mahd Qureshi}
+\author{Raneen Baransi, Logan Flickinger, Sophia Georgieva\\Mahad Mohtashim, Mahd Qureshi}
 \date{CAP5415 --- Fall 2026}
 
 \begin{document}
@@ -165,7 +165,67 @@ predicted pickup. The predicted coordinates guided the pickup and return.
   \end{tabular}
 \end{table}
 
-The displaced cube was moved back within 2.43 mm of the original position, such that the Panda was able to return the cube in every run. Path trajectory affected the ability of the model to determine its displacement, but had acceptable, minimal error and was still correctly adjusted to its original position. Set path trajectories did not affect error past the acceptable amount, except for in the erratic test where it was much higher for the snapshot method. Passing near another object had little affect as well due to unique colors for each object. 
+For the erratic trajectory, the snapshot method had a mean start
+localization error of 2.43\,mm. The frame-rate comparison below reports
+robot placement error separately. The two prediction methods had similar
+endpoint errors for the other paths in Table~\ref{tab:paths}.
+
+\subsubsection{Cube camera frame rate}
+
+We replayed the same ten seeded erratic-motion episodes at 1, 5, and 15 frames
+per second (FPS) using the external RGB-D camera. Each scene had three
+distinct-color cubes and one displaced cube. At each rate, we used both the
+snapshot and full-clip predictors and attempted a robot return for each
+prediction. Table~\ref{tab:frame-rate} reports 3D endpoint errors against
+simulator ground truth and final placement error after the cube settled.
+
+\begin{table}[H]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \caption{Frame-rate comparison over ten paired cube episodes per condition.
+  Position errors are means in millimeters.}
+  \label{tab:frame-rate}
+  \begin{tabular}{rlrrrrr}
+    \hline
+    FPS & Method & Correct ID & Start & End & Returns & Placement \\
+    \hline
+     1 & Snapshot  & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 \\
+     1 & Full clip & 10/10 & 1.54 & 1.56 & 10/10 & 2.24 \\
+     5 & Snapshot  & 10/10 & 2.43 & 1.70 & 10/10 & 3.38 \\
+     5 & Full clip & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 \\
+    15 & Snapshot  & 10/10 & 2.43 & 1.70 & 10/10 & 3.38 \\
+    15 & Full clip & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsubsection{Mixed-object restoration}
+
+In a separate experiment, we tested the can, lemon, and bread as displaced
+targets in the mixed-object pipeline. Each trial used seed 5, CPU inference,
+and a scene without added clutter. The pipeline used settled wrist RGB-D
+views to identify the displaced object and verify the final placement.
+The visual and simulator errors in Table~\ref{tab:mixed-restoration} each
+measure the distance from the corresponding reference position.
+
+\begin{table}[H]
+  \centering
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \caption{Mixed-object restoration with one trial per target at seed 5.
+  Errors and maximum neighbor shifts are in millimeters.}
+  \label{tab:mixed-restoration}
+  \begin{tabular}{llrrrl}
+    \hline
+    Target & Selected & Visual error & Sim.\ error & Shift & Outcome \\
+    \hline
+    Can   & Can   &  2.94 &  2.89 & 0.05 & Passed \\
+    Lemon & Lemon &  8.21 &  8.61 & 0.03 & Passed \\
+    Bread & Bread & 27.67 & 27.92 & 0.24 & Failed \\
+    \hline
+  \end{tabular}
+\end{table}
 
 \subsection{Analysis and discussions}
 
@@ -194,6 +254,20 @@ failure rates.
 
 In the different trajectories experiment, both prediction methods performed well given the complicated paths. When the cube was relatively still at the start and end of the recordings, it was able to perform better than if it was moving still. The snapshot method relies on taking a median of the first and last five frames, so it was able to determine correct position given that the cube was relatively stable in those frames. For most of the tests, specifically the straight, detour, and zigzag path tests, the snapshot and full clip methods had equivalent start and end error. However, on the erratic path test in Table~\ref{tab:paths}, the movement of the object was more randomized, so the snapshot method had more difficulty determining displacement and position. Therefore, the start and end error was higher than the full clip method. To be more precise, the full clip method keeps frames that are within 1 cm of the object's current position, so it is able to be more precise when determining position. A similar trend was noted on the near pass tests, where the start and end error for both methods were equivalent. This is because each object had a distinct color, so there was minimal confusion for the model when classifying the correctly moved object. 
 
+All three frame rates yielded identical identification and return counts.
+At 5 and 15 FPS, the full-clip method reduced mean start error from 2.43 to
+1.54\,mm and mean placement error from 3.38 to 2.42\,mm. At 1 FPS, each
+snapshot endpoint window contained a single frame, captured at time 0 or
+4 seconds. The snapshot mean start error was 1.54\,mm. The results cover
+ten simulated scenes with one displaced cube and camera sampling aligned
+to the episode endpoints.
+
+In the mixed-object trial, the Panda correctly selected and lifted the bread,
+but the final visual error of 27.67\,mm exceeded the 25\,mm verification
+threshold. The simulator measured 27.92\,mm of placement error. Repeating the
+bread trial at the same seed reproduced the result. Additional scene seeds
+would be needed to estimate restoration success for each object category.
+
 \section{Conclusion}
 
 \pending{Summarize what was implemented, what the experiments showed, and
@@ -209,7 +283,9 @@ what remains open.}
 \pending{Describe the sections, figures, and analysis you contributed.}
 
 % add after we decide on references. IMPORTANT!
-\bibliographystyle{alpha}
-\bibliography{main}
+\IfFileExists{main.bib}{%
+  \bibliographystyle{alpha}
+  \bibliography{main}
+}{}
 
 \end{document}

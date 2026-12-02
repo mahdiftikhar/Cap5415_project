@@ -656,3 +656,60 @@ They describe local observations, not results from every group member's machine.
   recording. The two six-cube scenes shared a layout and path. The larger
   scenes were tested through prediction. See the [report](../report/main.tex)
   and [local metrics](../outputs/red_count_20261201/metrics.json).
+
+## 2026-12-02 — Compared cube capture rates and reran mixed-object restoration
+
+Ran the same ten seeded, distinct-color erratic cube episodes at 5 and 15 FPS
+with external RGB-D capture. Each recording was processed with both the
+snapshot and full-clip methods, then used for a Panda restoration attempt.
+The recordings contain 21 or 61 frames per episode, including both endpoints.
+
+| FPS | Method | Correct object | Mean start error (mm) | Mean end error (mm) | Returns | Mean placement error (mm) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 5 | snapshot | 10/10 | 2.43 | 1.70 | 10/10 | 3.38 |
+| 5 | clip | 10/10 | 1.54 | 1.54 | 10/10 | 2.42 |
+| 15 | snapshot | 10/10 | 2.43 | 1.70 | 10/10 | 3.38 |
+| 15 | clip | 10/10 | 1.54 | 1.54 | 10/10 | 2.42 |
+
+Both capture rates gave the same identification and restoration outcomes.
+Clip reduced mean start error at both rates. These paired trials cover one
+moved cube per scene under simulated camera conditions.
+
+Ran the mixed-object wrist RGB-D pipeline with CPU inference, seed 5, and
+no added clutter. This pipeline uses settled reference and displaced views.
+
+| Moved object | Selected object | Visual placement error (mm) | Simulator placement error (mm) | Neighbor shift (mm) | Outcome |
+| --- | --- | ---: | ---: | ---: | --- |
+| Can | can | 2.94 | 2.89 | 0.05 | Passed |
+| Lemon | lemon | 8.21 | 8.61 | 0.03 | Passed |
+| Bread | bread | 27.67 | 27.92 | 0.24 | Failed placement verification |
+
+The bread was identified and lifted but exceeded the 25 mm visual placement
+tolerance. A repeat produced byte-identical JSON. This is one scene seed per
+object, with a repeat of the failed condition.
+
+Reproduce the cube run using the [dataset guide](DATASET.md#evaluation)
+with `generate --config configs/erratic.toml --count 10`,
+`replay --observation-hz 5` and `--observation-hz 15`, and
+`predict --method snapshot` and `--method clip`. Evaluate each set and
+run `restore` on every episode with its matching predictions.
+For mixed objects, follow the [model setup](PLANNING.md#setup) and use
+`plan-restore --seed 5 --move <object> --device cpu`.
+
+Local JSON outputs are under `outputs/experiments/mahad_frame_rate_20261202_124156` and `outputs/experiments/mahad_mixed_20261202_124210`.
+
+## 2026-12-02 — Extended the cube comparison to 1 FPS
+
+Replayed the same ten erratic episodes with `replay --observation-hz 1` and
+reran prediction, evaluation, and restoration for both methods. Each episode
+had five RGB-D frames at seconds 0 through 4.
+
+| Method | Correct object | Mean start error (mm) | Mean end error (mm) | Returns | Mean placement error (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Snapshot | 10/10 | 1.54 | 1.54 | 10/10 | 2.42 |
+| Full clip | 10/10 | 1.54 | 1.56 | 10/10 | 2.24 |
+
+The snapshot estimator used a single observation at each endpoint because
+its windows span the first and last 20% of the four-second clip. The capture
+schedule sampled both endpoints exactly. Raw results are under
+`outputs/experiments/mahad_frame_rate_20261202_124156` with the `1fps` prefix.
