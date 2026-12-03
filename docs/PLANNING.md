@@ -15,13 +15,14 @@ camera rendering. The optional models run on CPU.
 uv sync --locked --extra vision
 mkdir -p outputs/planning/models
 export HF_HOME="$PWD/outputs/planning/models/hf"
-uv run --locked --extra vision hf download IDEA-Research/grounding-dino-tiny \
+uv run --locked --extra vision hf download \
   --revision a2bb814dd30d776dcf7e30523b00659f4f141c71 \
-  config.json model.safetensors preprocessor_config.json tokenizer.json \
-  tokenizer_config.json special_tokens_map.json vocab.txt
-uv run --locked --extra vision hf download facebook/sam2.1-hiera-tiny \
+  IDEA-Research/grounding-dino-tiny config.json model.safetensors \
+  preprocessor_config.json tokenizer.json tokenizer_config.json \
+  special_tokens_map.json vocab.txt
+uv run --locked --extra vision hf download \
   --revision de431c4043854a71d8101e17995dfe596bf101a5 \
-  config.json model.safetensors preprocessor_config.json
+  facebook/sam2.1-hiera-tiny config.json model.safetensors preprocessor_config.json
 curl -fL https://github.com/dougsm/ggcnn/releases/download/v0.1/ggcnn_weights_cornell.zip \
   -o outputs/planning/models/ggcnn_weights_cornell.zip
 unzip -jn outputs/planning/models/ggcnn_weights_cornell.zip '*statedict.pt' \

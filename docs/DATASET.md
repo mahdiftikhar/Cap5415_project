@@ -20,6 +20,9 @@ frames and video. The episode JSON also serves as ground truth for evaluation.
 
 ## Generate a dataset
 
+The [generator](../src/object_restore/episodes/generator.py) uses the checked-in
+[seed configuration](../configs/dataset.toml) to reproduce the benchmark locally.
+
 ```bash
 uv run python -m object_restore generate --config configs/dataset.toml --count 10
 ```

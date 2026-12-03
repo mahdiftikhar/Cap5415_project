@@ -110,6 +110,7 @@ class ColorTracker:
         return tracks
 
 
+# Store a cube's last tabletop position, pixel trail, and missed-frame count.
 @dataclass
 class _InstanceTrack:
     color: str
