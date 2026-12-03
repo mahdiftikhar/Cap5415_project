@@ -21,7 +21,7 @@
 \maketitle
 
 \begin{abstract}
-We studied how a robot arm system can identify objects on a tabletop simulation, and determine object displacement given an object's starting and end positions, then return it to its original position. To do this, we built two simulations in MuJoCo and Robosuite with a Franka Panda arm and RGB-D cameras. The cube simulation uses video tracking to determine displacement while the random object simulation compares before and after snapshot images using Grounding DINO and SAM 2, with GG-CNN and RRT-Connect. We tested various scenarios that included identical objects, various trajectory paths, camera frame rates, and obstacles. Given identical cubes, the instance tracker kept start errors under 3\,mm, while the color baseline was off by over 200\,mm. For different trajectories, each path type was resolved, including the erratic randomized path, with error under 2.5\,mm. Altering the camera frame rate did not ruin the system's ability to return an object, but the random objects were more difficult to adjust. Introducing an obstacle in the random-object pipeline reduced restoration success from 66.7\% to 11.1\%, primarily due to failures in scene perception.  
+We studied how a robot arm system can identify objects on a tabletop simulation, and determine object displacement given an object's starting and end positions, then return it to its original position. To do this, we built two simulations in MuJoCo and Robosuite with a Franka Panda arm and RGB-D cameras. The cube simulation uses video tracking to determine displacement while the random object simulation compares before and after snapshot images using Grounding DINO and SAM 2, with GG-CNN and RRT-Connect. We tested various scenarios that included identical objects, various trajectory paths, camera frame rates, and obstacles. Given identical cubes, the instance tracker kept start errors under 3\,mm, while the color baseline was off by over 200\,mm. For different trajectories, each path type was resolved, including the erratic randomized path, with error under 2.5\,mm. The snapshot method failed when an object moved within 0.3\,s of the start or end of the simulation. Altering the camera frame rate did not ruin the system's ability to return an object, but the random objects were more difficult to adjust. Introducing an obstacle in the random-object pipeline reduced restoration success from 66.7\% to 11.1\%, primarily due to failures in scene perception.  
 \end{abstract}
 
 \section{Introduction}
@@ -131,10 +131,10 @@ which takes median positions over the first and last 20\% of the recording.
     \label{fig:two-red-trackers}
 \end{figure}
 
-\paragraph{Different trajectories and near passes experiment.}
+\paragraph{Different trajectories and movement timing experiment.}
 These experiments test whether the path objects take affects the ability of the vision model system to determine its displacement and adjust its position accordingly. In this test, there is a standard three cubes of varying colors, which are red, blue, and green. Only one cube will be moved here, considering the goal will be to see how the model reacts to the recording, given erratic movement. The recording will be a standard of 4\,s and five frames per second, using RGB-D. 
 
-To test various trajectories, four path shapes were created (Figure~\ref{fig:path-shapes}). There is a straight path that moves a cube a given distance in a straight line. A detour path that takes a partial straight path but then changes it in a given direction, ranging 5-12\,cm off the path. The zigzag path simulates moving the object with three different bends at 3-8\,cm differences, alternating which side bends, to create the given pattern. The final path style is erratic, which is where an object will randomly bend between 2-5 times, randomly stop and start, and move at randomized speed. These are necessary to see how the different displacements between varied and complicated paths affect the ability of the model system to determine where an object moved and how to return it to its original position. The erratic path test is to take this one step further, and see how the system reacts given a heavily random trajectory. Also, it was tested whether having the cube pass in close proximity to another cube would cause confusion in the model, given various proximity distances of 1, 3, and 6\,cm.
+To test various trajectories, four path shapes were created (Figure~\ref{fig:path-shapes}). There is a straight path that moves a cube a given distance in a straight line. A detour path that takes a partial straight path but then changes it in a given direction, ranging 5-12\,cm off the path. The zigzag path simulates moving the object with three different bends at 3-8\,cm differences, alternating which side bends, to create the given pattern. The final path style is erratic, which is where an object will randomly bend between 2-5 times, randomly stop and start, and move at randomized speed. These are necessary to see how the different displacements between varied and complicated paths affect the ability of the model system to determine where an object moved and how to return it to its original position. The erratic path test is to take this one step further, and see how the system reacts given a heavily random trajectory.
 
 \begin{figure}[H]
     \centering
@@ -143,7 +143,7 @@ To test various trajectories, four path shapes were created (Figure~\ref{fig:pat
     \label{fig:path-shapes}
 \end{figure}
 
-Given these paths to test, the snapshot and full clip methods were used to test the trajectories. The snapshot method was the main method, which is where the first and last $20\%$ of the recording are used for analyzing the displacement. The full clip method is a baseline full evaluation of the whole recording. The various paths are recorded and tested, so that there are 10 scenes each for evaluation. They are recorded with the external camera to see how the displacement is affected from a fixed angle of the environment.  
+Given these paths to test, the snapshot and full clip methods were used to test the trajectories. The snapshot method was the main method, which is where the first and last $20\%$ of the recording are used for analyzing the displacement. The full clip method is a baseline full evaluation of the whole recording. The various paths are recorded and tested, so that there are 10 scenes each for evaluation. They are recorded with the external camera to see how the displacement is affected from a fixed angle of the environment. Timing affects how the system determines displacement in the cube simulation, especially in the snapshot method. To test this, the time intervals at which the objects could move were varied between 0.1 and 2 seconds, with 10 runs per run. 
 
 
 \paragraph{Camera frame-rate experiment.}
@@ -205,8 +205,8 @@ errors used the settled object positions.
 \paragraph{Same-color cube experiment.}
 For the same-color experiment, the robot return was measured separately using the moving cube's settled position error and the largest shift of either neighboring cube. This was to help accurately determine how duplicate colored cubes were affected by the surrounding environment. 
 
-\paragraph{Different trajectories and near passes experiment.}
-For the different trajectories experiments, the snapshot and full clip methods were compared to see how they were affected following the various tested trajectory paths. It was also recorded how much gap there was between other cubes and the moved cube. The gap was recorded to see if it had any effect on the ability of the model to differentiate the moved cube.
+\paragraph{Different trajectories and movement timing experiment.}
+For the different trajectories experiments, the snapshot and full clip methods were compared to see how they were affected following the various tested trajectory paths. For the movement timing experiment, the start and end errors as well as the returned ratio were recorded for each movement time interval.
 
 \paragraph{Obstacle and scene complexity experiment.}
 For the obstacle and scene complexity experiment, scene perception, motion execution, and placement verification were taken into account given a current obstacle setup. For the mixed-object setup, the number of carry segments was recorded to evaluate the effect of obstacles on motion planning complexity. Trials that ended early during scene perception were included in the overall success rate but were excluded from mean placement error.
@@ -239,7 +239,7 @@ shifted by at most 0.22\,mm. The restoration code used the displaced scene to ma
 the local track label to the unique same-color cube within 2\,cm of the
 predicted pickup. The predicted coordinates guided the pickup and return.
 
-\paragraph{Different trajectories and near passes.} Table~\ref{tab:paths} compares the snapshot and full clip methods across three set paths and a randomized erratic path. Table~\ref{tab:near-passes} compares how near passes affect object identification.
+\paragraph{Different trajectories and movement timing.} Table~\ref{tab:paths} compares the snapshot and full clip methods across three set paths and a randomized erratic path. Table~\ref{tab:sweep} shows how varying the time intervals for when an object can move affects each method.
 
 \begin{table}[H]
   \centering
@@ -250,7 +250,7 @@ predicted pickup. The predicted coordinates guided the pickup and return.
   \begin{tabular}{lrrrrrr}
     \toprule
     & \multicolumn{2}{c}{Snapshot} & \multicolumn{2}{c}{Full clip} & & \\
-    Setup & Start (mm) & End (mm) & Start (mm) & End (mm) & Correct ID & Returned \\
+    Setup & Start (mm) & End (mm) & Start (mm) & End (mm) & Correct & Returned \\
     \midrule
     Straight         & 1.54 & 1.54 & 1.54 & 1.54 & 10/10 & 10/10 \\
     Detour (1 bend)  & 1.54 & 1.54 & 1.54 & 1.54 & 10/10 & 10/10 \\
@@ -260,26 +260,32 @@ predicted pickup. The predicted coordinates guided the pickup and return.
   \end{tabular}
 \end{table}
 
+Straight, detour, and zigzag style paths were tested to see how the methods held up given these set paths. The erratic path was a randomized path with random bends to see how that affected each method. The cubes were returned in every test, but the erratic method had higher start error for the snapshot method.
+
 \begin{table}[H]
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
-  \caption{Position errors for near passes over ten runs per setup.}
-  \label{tab:near-passes}
+  \caption{Position errors for each move start time over ten runs per setup.}
+  \label{tab:sweep}
   \resizebox{\textwidth}{!}{%
   \begin{tabular}{lrrrrrrr}
     \toprule
-    & & \multicolumn{2}{c}{Snapshot} & \multicolumn{2}{c}{Full clip} & & \\
-    Setup & Closest gap (cm) & Start (mm) & End (mm) & Start (mm) & End (mm) & Correct ID & Returned \\
+    & \multicolumn{3}{c}{Snapshot} & \multicolumn{3}{c}{Full clip} & \\
+    Move start (s) & Start (mm) & End (mm) & Returned & Start (mm) & End (mm) & Returned & Correct \\
     \midrule
-    Near pass, 1\,cm & 1.1--2.0 & 1.83 & 1.53 & 1.83 & 1.53 & 10/10 & 10/10 \\
-    Near pass, 3\,cm & 3.1--3.9 & 1.61 & 1.67 & 1.61 & 1.67 & 10/10 & 10/10 \\
-    Near pass, 6\,cm & 6.1--6.9 & 1.72 & 1.62 & 1.72 & 1.62 & 10/10 & 10/10 \\
+    0.1     & 36.00 & 1.54  & 1/10  & 2.99 & 1.54 & 10/10 & 10/10 \\
+    0.2     & 23.90 & 1.54  & 5/10  & 1.54 & 1.54 & 10/10 & 10/10 \\
+    0.3     & 12.01 & 1.54  & 9/10  & 1.54 & 1.54 & 10/10 & 10/10 \\
+    0.4--1.6 & 1.54 & 1.54  & 10/10 & 1.54 & 1.54 & 10/10 & 10/10 \\
+    1.7     & 1.54  & 12.21 & 7/10  & 1.54 & 1.54 & 10/10 & 10/10 \\
+    1.8     & 1.54  & 23.84 & 3/10  & 1.54 & 1.54 & 10/10 & 10/10 \\
+    1.9     & 1.54  & 35.70 & 2/10  & 1.54 & 2.55 & 10/10 & 10/10 \\
     \bottomrule
   \end{tabular}}
 \end{table}
 
-The near pass experiments showed that passing near another object did not cause distortion in the video. As in, it did not cause significant issues in being able to identify objects and calculate displacement.
+By varying the movement times, it can be shown that it greatly affects the ability of a cube to be returned. The error drastically increased for the snapshot method up to 36\,mm, and the ability to return the cube varied dramatically depending on movement start time. The full clip method was able to return the cube in every instance due to it having a full and complete view of what happened.
 
 \paragraph{Cube camera frame rate and mixed-object restoration.} Table~\ref{tab:frame-rate} compares how the camera frame rate affects the snapshot and full clip methods, and Table~\ref{tab:mixed-restoration} shows the restoration results for each object.
 
@@ -293,7 +299,7 @@ The near pass experiments showed that passing near another object did not cause 
   \begin{tabular}{rrrrrrrrr}
     \toprule
     & \multicolumn{3}{c}{Snapshot} & \multicolumn{3}{c}{Full clip} & & \\
-    FPS & Start (mm) & End (mm) & Placement (mm) & Start (mm) & End (mm) & Placement (mm) & Correct ID & Returned \\
+    FPS & Start (mm) & End (mm) & Placement (mm) & Start (mm) & End (mm) & Placement (mm) & Correct & Returned \\
     \midrule
      1 & 1.54 & 1.54 & 2.42 (6.14)  & 1.54 & 1.56 & 2.24 (4.39) & 10/10 & 10/10 \\
      5 & 2.43 & 1.70 & 3.38 (13.29) & 1.54 & 1.54 & 2.42 (6.14) & 10/10 & 10/10 \\
@@ -402,7 +408,7 @@ position as its start estimate. Between 2.2 and 2.4\,s into the RGB-D
 recording, it switched to the moving red cube while keeping the same track
 ID. Both trackers ended on the moving
 cube, which explains their identical end errors in
-Table~\ref{tab:same-color-cubes}. The instance tracker preserved the moving
+Table~\ref{tab:same-color-cubes} and Figure~\ref{fig:analysis-same-color}. The instance tracker preserved the moving
 cube's identity in this trial. When same-color regions touch or one cube
 occludes another, the detections can merge and the tracker can lose or swap
 IDs. In the three larger scenes, both baseline endpoints were closest to a
@@ -412,13 +418,36 @@ scenes produced the same measured errors after the last cube changed
 from blue to red. Repeated trials would be needed to estimate
 failure rates.
 
-\paragraph{Different trajectories and near passes.}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{analysis_same_color.png}
+    \caption{Position errors for each same color cube setup.}
+    \label{fig:analysis-same-color}
+\end{figure}
 
-In the different trajectories experiment, both prediction methods performed well given the complicated paths. When the cube was relatively still at the start and end of the recordings, it was able to perform better than if it was moving still. The snapshot method relies on taking a median of the first and last five frames, so it was able to determine correct position given that the cube was relatively stable in those frames. For most of the tests, specifically the straight, detour, and zigzag path tests, the snapshot and full clip methods had equivalent start and end error. However, on the erratic path test in Table~\ref{tab:paths}, the movement of the object was more randomized, so the snapshot method had more difficulty determining displacement and position. Therefore, the start and end error was higher than the full clip method. To be more precise, the full clip method keeps frames that are within 1\,cm of the object's current position, so it is able to be more precise when determining position. A similar trend was noted on the near pass tests in Table~\ref{tab:near-passes}, where the start and end error for both methods were equivalent. This is because each object had a distinct color, so there was minimal confusion for the model when classifying the correctly moved object. 
+\paragraph{Different trajectories and movement timing.}
+
+In the different trajectories experiment, both prediction methods performed well given the complicated paths. When the cube was relatively still at the start and end of the recordings, it was able to perform better than if it was moving still. The snapshot method relies on taking a median of the first and last five frames, so it was able to determine correct position given that the cube was relatively stable in those frames. For most of the tests, specifically the straight, detour, and zigzag path tests, the snapshot and full clip methods had equivalent start and end error. However, on the erratic path test in Table~\ref{tab:paths} and Figure~\ref{fig:analysis-trajectories}, the movement of the object was more randomized, so the snapshot method had more difficulty determining displacement and position. Therefore, the start error was higher than the full clip method. To be more precise, the full clip method keeps frames that are within 1\,cm of the object's current position and updates using a full video of the simulation, so it is able to be more precise when determining position. 
+
+In the movement timing experiment, as shown in Figure~\ref{fig:analysis-sweep}, the efficiency and accuracy of each method was brought into question, specifically when movement timing is changed. By varying the movement time intervals, the snapshot method is severely affected while the full clip method is able to maintain perfect accuracy. This is because the snapshot method takes a median of the frames in the snapshot, so those frames need to be relatively still for both snapshots. When there was significant movement at the beginning and end of the snapshots, the start error increased drastically, and the cube was returned correctly 1/10 times and 5/10 times for 0.1-0.2 time intervals. Additionally, a similar trend occurs at the end snapshot, from 1.7-1.9 seconds. For the middle time intervals, the return rate remained fairly high at 9-10/10 returns. By having significant erratic movement during the snapshots, it becomes very hard to determine the correct placement, meaning that it becomes increasingly difficult to return the cube. 
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{analysis_trajectories.png}
+    \caption{Start error for each trajectory path. End errors were equivalent, with only noticeable change in start error for the snapshot method.}
+    \label{fig:analysis-trajectories}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{analysis_sweep.png}
+    \caption{Position error and return rate for each movement timing test, for both the snapshot and full clip methods.}
+    \label{fig:analysis-sweep}
+\end{figure}
 
 \paragraph{Cube camera frame rate and mixed-object restoration.}
 
-All three frame rates yielded identical identification and return counts.
+All three frame rates yielded identical identification and return counts as shown in Figure~\ref{fig:analysis-frame-rate}.
 At 5 and 15 FPS, the full-clip method reduced mean start error from 2.43 to
 1.54\,mm and mean placement error from 3.38 to 2.42\,mm. At 1 FPS, each
 snapshot endpoint window contained a single frame, captured at time 0 or
@@ -432,11 +461,18 @@ threshold. The simulator measured 27.92\,mm of placement error. Repeating the
 bread trial at the same seed reproduced the result. Additional scene seeds
 would be needed to estimate restoration success for each object category.
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{analysis_frame_rate_mixed.png}
+    \caption{(a) Placement error for frame rate comparison. (b) Visual error for mixed object restoration.}
+    \label{fig:analysis-frame-rate}
+\end{figure}
+
 \paragraph{Obstacles and scene complexity.}
 
 The obstacle experiments demonstrated that additional 
 objects can affect both visual perception and motion 
-planning. Most unsuccessful cluttered trials terminated 
+planning (Figure~\ref{fig:analysis-obstacles}). Most unsuccessful cluttered trials terminated 
 before grasping because the vision system could not obtain 
 a complete and consistent representation of the scene. 
 However, when the objects were successfully identified, 
@@ -453,8 +489,15 @@ Additional trials are needed to establish a reliable
 relationship between tabletop density and restoration 
 performance.
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{analysis_obstacles.png}
+    \caption{(a) Distribution of restoration outcomes, obstacles vs no obstacles. (b) Restoration performance across cube and random object simulation tests.}
+    \label{fig:analysis-obstacles}
+\end{figure}
+
 \section{Conclusion}
-In this project, the goal was to create a simulated robot arm system that detects when an object on a table has been moved, determines its displacement, and returns it to its original position. We managed to succeed in our goal and then continue testing its durability and experimenting with various factors that affect the robot's vision system. Two baseline simulations were used and altered for experiment testing. They were simulated in MuJoCo and Robosuite. The first simulation baseline was the cube setup which tracked colored cubes through RGB-D video. The second simulation was the random object setup which compared before and after images of the tabletop environment using Grounding DINO, SAM 2, GG-CNN, and RRT-Connect. Based on the experiments performed, the cube simulation provided the most reliable results and had the most potential for experimentation. The instance tracker used kept errors under 3\,mm in the same color cube experiments, where the color baseline was off by over 200\,mm. All of the path trajectories experimented with still kept the error under 2.5\,mm of error. However, the randomized erratic path technique caused a higher error for the snapshot method over the full clip method. Whether an object passed closely near another object also did not affect the ability of the system to correctly identify the moved object. It was also concluded that changing the frame rate from the default did not affect which cube was chosen as the displaced object and whether it was returned properly or not. However, on the random object pipeline, it was able to return some of the objects, the can and lemon, but failed on the bread by displacing it 3\,mm past acceptable. Introducing an obstacle reduced random-object restoration success from 66.7\% to 11.1\%. Scene perception was the primary source of failure, although successful navigation around the obstacle was demonstrated.
+In this project, the goal was to create a simulated robot arm system that detects when an object on a table has been moved, determines its displacement, and returns it to its original position. We managed to succeed in our goal and then continue testing its durability and experimenting with various factors that affect the robot's vision system. Two baseline simulations were used and altered for experiment testing. They were simulated in MuJoCo and Robosuite. The first simulation baseline was the cube setup which tracked colored cubes through RGB-D video. The second simulation was the random object setup which compared before and after images of the tabletop environment using Grounding DINO, SAM 2, GG-CNN, and RRT-Connect. Based on the experiments performed, the cube simulation provided the most reliable results and had the most potential for experimentation. The instance tracker used kept errors under 3\,mm in the same color cube experiments, where the color baseline was off by over 200\,mm. All of the path trajectories experimented with still kept the error under 2.5\,mm of error. However, the randomized erratic path technique caused a higher error for the snapshot method over the full clip method. Varying movement timing showed that the snapshot method fails when a cube fails to stay still long enough, at both the start and end snapshots. It was also concluded that changing the frame rate from the default did not affect which cube was chosen as the displaced object and whether it was returned properly or not. However, on the random object pipeline, it was able to return some of the objects, the can and lemon, but failed on the bread by displacing it 3\,mm past acceptable. Introducing an obstacle reduced random-object restoration success from 66.7\% to 11.1\%. Scene perception was the primary source of failure, although successful navigation around the obstacle was demonstrated.
 
 The main lesson from this project is that it is harder to know which object moved rather than knowing where objects are. This is increasingly difficult because the vision system can detect objects and identify them, but can become increasingly hard to know exactly which object it was that moved, given a variety of factors. This effect was most noticeable when there are multiple identical objects and obstacles present. Specifically, locating a cube with a depth image was accurate in most cases, but as soon as identical objects are introduced, it became very difficult for the system to tell them apart. For the cube setup, the video helped a lot and was actually what helped the system adapt to determine cube identity when there were identical cubes. However, comparing only the beginning and end of a simulation was reliable sometimes but caused issues in experiments that couldn't rely on color alone. Additionally, by creating and learning the cube setup first, it made it easier to determine the faults with the random object setup. As in, the cube setup was able to rely on color alone for the most part, but the random object pipeline introduced variations and patterns that challenged us to create a capable vision system. We also learned how difficult it can be to determine object displacement calculations in a system like this, and how it can be affected by changing the paths and adding in obstacles. The calculations can end up wildly higher than normal or smaller than expected, depending on what happened during the simulation. However, we were able to determine proper guidelines to minimize error and accurately determine object displacement.
 
