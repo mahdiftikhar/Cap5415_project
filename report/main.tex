@@ -1,3 +1,4 @@
+
 \documentclass{article}
 
 \usepackage[english]{babel}
@@ -18,7 +19,7 @@
 \maketitle
 
 \begin{abstract}
-We studied how a robot arm system can identify objects on a tabletop simulation, and determine object displacement given an object's starting and end positions, then return it to its original position. To do this, we built two simulations in MuJoCo and Robosuite with a Franka Panda arm and RGB-D cameras. The cube simulation uses video tracking to determine displacement while the random object simulation compares before and after snapshot images using Grounding DINO and SAM-2, with GG-CNN and RRT-Connect. We tested various scenarios that included identical objects, various trajectory paths, camera frame rates, and obstacles. Given identical cubes, the instance tracker kept start errors under 3 mm, while the color baseline was off by over 200 mm. For different trajectories, each path type was resolved, including the erratic randomized path, with error under 2.5 mm. Altering the camera frame rate did not ruin the system's ability to return an object, but the random objects were more difficult to adjust. [Insert obstacle summary sentence]  
+We studied how a robot arm system can identify objects on a tabletop simulation, and determine object displacement given an object's starting and end positions, then return it to its original position. To do this, we built two simulations in MuJoCo and Robosuite with a Franka Panda arm and RGB-D cameras. The cube simulation uses video tracking to determine displacement while the random object simulation compares before and after snapshot images using Grounding DINO and SAM-2, with GG-CNN and RRT-Connect. We tested various scenarios that included identical objects, various trajectory paths, camera frame rates, and obstacles. Given identical cubes, the instance tracker kept start errors under 3 mm, while the color baseline was off by over 200 mm. For different trajectories, each path type was resolved, including the erratic randomized path, with error under 2.5 mm. Altering the camera frame rate did not ruin the system's ability to return an object, but the random objects were more difficult to adjust. Introducing an obstacle in the random-object pipeline reduced restoration success from 66.7\% to 11.1\%, primarily due to failures in scene perception.  
 \end{abstract}
 
 \section{Introduction}
@@ -129,6 +130,12 @@ after the robot released the object. Simulator poses supplied ground truth
 for placement and neighboring-object shifts. The repeat bread trial used
 the same seed and layout.
 
+\paragraph{Obstacle and scene complexity experiment.}
+To evaluate the effects of obstacles, 18 trials were conducted using the random-object pipeline. The can, lemon, and bread 
+were individually displaced across three scene seeds (5, 6, 
+and 7), with and without an additional cereal box in the 
+carry path. In addition, we evaluated restoration in scenes containing three, five, and six cubes to investigate the effects of increased tabletop density.
+
 \subsection{Evaluation metrics}
 For the same-color experiment, we measured the 3D Euclidean distance between each
 predicted endpoint and the corresponding ground-truth position of the moving
@@ -155,6 +162,8 @@ correct object and completing the planned return with at most 25\,mm of
 visual placement error, 20\,mm of simulator placement error, and 8\,mm of
 neighbor shift. Visual error used the wrist RGB-D estimates. Simulator
 errors used the settled object positions.
+
+For the obstacle and scene complexity experiments, restoration success rate was calculated as the proportion of trials that satisfied the corresponding pipeline's restoration criteria. We also measured the mean 3D Euclidean distance between the object's final simulator position and its original position for trials that reached or attempted placement. Failures were categorized according to the stage at which they occurred, including scene perception, motion execution, and placement verification. For the mixed-object pipeline, we additionally recorded the number of carry segments to evaluate the effect of obstacles on motion planning complexity. Trials that terminated during scene perception were included in the overall success rate but excluded from mean placement error.
 
 \subsection{Results}
 
@@ -270,6 +279,60 @@ measure the distance from the corresponding reference position.
   \end{tabular}
 \end{table}
 
+\subsubsection{Obstacles and scene complexity}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\hline
+Condition & Trials & Success & Rate & Mean Error (mm) \\
+\hline
+3 grocery items & 9 & 6 & 66.7\% & 9.35 \\
+4 grocery items & 9 & 1 & 11.1\% & 13.18 \\
+3 cubes & 1 & 1 & 100\% & 0.97 \\
+5 cubes & 3 & 1 & 33.3\% & 16.74 \\
+6 cubes & 1 & 1 & 100\% & 5.93 \\
+\hline
+\end{tabular}
+\caption{Restoration performance across different tabletop 
+configurations. Mean placement error excludes trials that 
+terminated before grasping.}
+\label{tab:obstacle-results}
+\end{table}
+
+As shown in Table~\ref{tab:obstacle-results}, introducing 
+the cereal box reduced the number of successful restorations 
+from six to one across nine trials per condition. Eight of 
+the nine cluttered trials terminated during scene 
+perception. For the successful cluttered can trial at 
+seed 5, the number of carry segments increased from one 
+to ten, while placement error increased from 3.07 mm 
+to 13.18 mm.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lrr}
+        \hline
+        Outcome & Without obstacle & With obstacle \\
+        \hline
+        Successful restoration & 6 & 1 \\
+        Scene perception failure & 2 & 8 \\
+        Placement verification failure & 1 & 0 \\
+        \hline
+        Total & 9 & 9 \\
+        \hline
+    \end{tabular}
+    \caption{Distribution of restoration outcomes with 
+    and without an additional obstacle.}
+    \label{tab:obstacle-failures}
+\end{table}
+
+As shown in Table~\ref{tab:obstacle-failures}, introducing an obstacle increased the number of scene perception failures from two to eight across nine trials per condition. These failures occurred before the robot attempted to grasp the displaced object, indicating that visual perception was the primary bottleneck in cluttered environments. Missing objects and duplicate object classifications prevented the system from establishing consistent correspondences between the reference and displaced scenes. The only cluttered trial that passed the scene perception stage successfully completed restoration.
+
+
+
 \subsection{Analysis and discussions}
 
 \pending{Compare the tested scenes. Did observing the motion help preserve
@@ -311,12 +374,31 @@ threshold. The simulator measured 27.92\,mm of placement error. Repeating the
 bread trial at the same seed reproduced the result. Additional scene seeds
 would be needed to estimate restoration success for each object category.
 
+The obstacle experiments demonstrated that additional 
+objects can affect both visual perception and motion 
+planning. Most unsuccessful cluttered trials terminated 
+before grasping because the vision system could not obtain 
+a complete and consistent representation of the scene. 
+However, when the objects were successfully identified, 
+the motion planner was capable of navigating around the 
+obstacle and returning the displaced object.
+
+The cube experiments demonstrated that restoration remained 
+possible in more crowded environments. However, the 
+five-cube configuration experienced failures during lowering 
+and final placement. Increasing the number of cubes also 
+increased the number of identical-colored objects, making 
+it difficult to isolate the effect of object count alone. 
+Additional trials are needed to establish a reliable 
+relationship between tabletop density and restoration 
+performance.
+
 \section{Conclusion}
-In this project, the goal was to create a simulated robot arm system that detects when an object on a table has been moved, determines its displacement, and returns it to its original position. We managed to succeed in our goal and then continue testing its durability and experimenting with various factors that affect the robot's vision system. Two baseline simulations were used and altered for experiment testing. They were simulated in MuJoCo and Robosuite. The first simulation baseline was the cube setup which tracked colored cubes through RGB-D video. The second simulation was the random object setup which compared before and after images of the tabletop environment using Grounding DINO, GG-CNN, and RRT-Connect. Based on the experiments performed, the cube simulation provided the most reliable results and had the most potential for experimentation. The instance tracker used kept errors under 3 mm in the same color cube experiments, where the color baseline was off by over 200 mm. All of the path trajectories experimented with still kept the error under 2.5 mm of error. However, the randomized erratic path technique caused a higher error for the snapshot method over the full clip method. Whether an object passed closely near another object also did not affect the ability of the system to correctly identify the moved object. It was also concluded that changing the frame rate from the default did not affect which cube was chosen as the displaced object and whether it was returned properly or not. However, on the random object pipeline, it was able to return some of the objects, the can and lemon, but failed on the bread by displacing it 3 mm past acceptable. [Obstacle experiment write]
+In this project, the goal was to create a simulated robot arm system that detects when an object on a table has been moved, determines its displacement, and returns it to its original position. We managed to succeed in our goal and then continue testing its durability and experimenting with various factors that affect the robot's vision system. Two baseline simulations were used and altered for experiment testing. They were simulated in MuJoCo and Robosuite. The first simulation baseline was the cube setup which tracked colored cubes through RGB-D video. The second simulation was the random object setup which compared before and after images of the tabletop environment using Grounding DINO, GG-CNN, and RRT-Connect. Based on the experiments performed, the cube simulation provided the most reliable results and had the most potential for experimentation. The instance tracker used kept errors under 3 mm in the same color cube experiments, where the color baseline was off by over 200 mm. All of the path trajectories experimented with still kept the error under 2.5 mm of error. However, the randomized erratic path technique caused a higher error for the snapshot method over the full clip method. Whether an object passed closely near another object also did not affect the ability of the system to correctly identify the moved object. It was also concluded that changing the frame rate from the default did not affect which cube was chosen as the displaced object and whether it was returned properly or not. However, on the random object pipeline, it was able to return some of the objects, the can and lemon, but failed on the bread by displacing it 3 mm past acceptable. Introducing an obstacle reduced random-object restoration success from 66.7\% to 11.1\%. Scene perception was the primary source of failure, although successful navigation around the obstacle was demonstrated.
 
 The main lesson from this project is that it is harder to know which object moved rather than knowing where objects are. This is increasingly difficult because the vision system can detect objects and identify them, but can become increasingly hard to know exactly which object it was that moved, given a variety of factors. This effect was most noticeable when there are multiple identical objects and obstacles present. Specifically, locating a cube with a depth image was accurate in most cases, but as soon as identical objects are introduced, it became very difficult for the system to tell them apart. For the cube setup, the video helped a lot and was actually what helped the system adapt to determine cube identity when there were identical cubes. However, comparing only the beginning and end of a simulation was reliable sometimes but caused issues in experiments that couldn't rely on color alone. Additionally, by creating and learning the cube setup first, it made it easier to determine the faults with the random object setup. As in, the cube setup was able to rely on color alone for the most part, but the random object pipeline introduced variations and patterns that challenged us to create a capable vision system. We also learned how difficult it can be to determine object displacement calculations in a system like this, and how it can be affected by changing the paths and adding in obstacles. The calculations can end up wildly higher than normal or smaller than expected, depending on what happened during the simulation. However, we were able to determine proper guidelines to minimize error and accurately determine object displacement.
 
-There is still potential for future work and further testing of our system. The pipelines can be further explored by testing other factors, such as simulating weather, lighting, shadows, and other real world factors that would occur in the real world. Additional robot arms could be introduced, and they could be trained to determine displacement between shared objects. Additionally, the main way this project can be expanded on is by testing our methodology and experiments on a real robot arm and vision system, instead of on a stationary simulation. By testing our system in the real world, there would be many more experimental factors to consider and potential for future work.
+There is still potential for future work and further testing of our system. The pipelines can be further explored by testing other factors, such as simulating weather, lighting, shadows, and other real world factors that would occur in the real world. Additional robot arms could be introduced, and they could be trained to determine displacement between shared objects. Observations could be captured from multiple camera viewpoints to reduce perception failures caused by limited visibility in cluttered environments. Additionally, the main way this project can be expanded on is by testing our methodology and experiments on a real robot arm and vision system, instead of on a stationary simulation. By testing our system in the real world, there would be many more experimental factors to consider and potential for future work.
 
 \section{Contribution}
 
@@ -333,3 +415,4 @@ There is still potential for future work and further testing of our system. The 
 }{}
 
 \end{document}
+
