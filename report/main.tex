@@ -8,6 +8,8 @@
 \usepackage[colorlinks=true,allcolors=blue,hypertexnames=false]{hyperref}
 \usepackage{graphicx}
 \usepackage{float}
+\usepackage{booktabs}
+\usepackage[skip=6pt]{caption}
 
 \newcommand{\pending}[1]{\textit{[#1]}}
 
@@ -19,7 +21,7 @@
 \maketitle
 
 \begin{abstract}
-We studied how a robot arm system can identify objects on a tabletop simulation, and determine object displacement given an object's starting and end positions, then return it to its original position. To do this, we built two simulations in MuJoCo and Robosuite with a Franka Panda arm and RGB-D cameras. The cube simulation uses video tracking to determine displacement while the random object simulation compares before and after snapshot images using Grounding DINO and SAM-2, with GG-CNN and RRT-Connect. We tested various scenarios that included identical objects, various trajectory paths, camera frame rates, and obstacles. Given identical cubes, the instance tracker kept start errors under 3 mm, while the color baseline was off by over 200 mm. For different trajectories, each path type was resolved, including the erratic randomized path, with error under 2.5 mm. Altering the camera frame rate did not ruin the system's ability to return an object, but the random objects were more difficult to adjust. Introducing an obstacle in the random-object pipeline reduced restoration success from 66.7\% to 11.1\%, primarily due to failures in scene perception.  
+We studied how a robot arm system can identify objects on a tabletop simulation, and determine object displacement given an object's starting and end positions, then return it to its original position. To do this, we built two simulations in MuJoCo and Robosuite with a Franka Panda arm and RGB-D cameras. The cube simulation uses video tracking to determine displacement while the random object simulation compares before and after snapshot images using Grounding DINO and SAM 2, with GG-CNN and RRT-Connect. We tested various scenarios that included identical objects, various trajectory paths, camera frame rates, and obstacles. Given identical cubes, the instance tracker kept start errors under 3\,mm, while the color baseline was off by over 200\,mm. For different trajectories, each path type was resolved, including the erratic randomized path, with error under 2.5\,mm. Altering the camera frame rate did not ruin the system's ability to return an object, but the random objects were more difficult to adjust. Introducing an obstacle in the random-object pipeline reduced restoration success from 66.7\% to 11.1\%, primarily due to failures in scene perception.  
 \end{abstract}
 
 \section{Introduction}
@@ -38,7 +40,7 @@ There are quite a few factors that need to be taken into account when determinin
 
 The robot arm is designed to notice whenever an object moves and then attempts to return it to its original position. To do this, the robot must have a unique way of identifying each object and be able to determine what position it moved from and where it is moved. The robot has to be able to identify, detect, and track the objects to accomplish this task. In this project, our goal is to establish a baseline for the robot arm to adjust object positions, then to continue to alter the environment, movements, and objects to see how the robot is affected based on these factors.   
 
-There are two versions of our proposed system we tested on, which follow the same pipeline but differ in the environment setup. The first version uses simple colored cubes, which each have a separate assigned color to them. The RGB-D camera records a video of object movement, and then the video is analyzed by our vision model, where it organizes everything based on color. This version is mainly to establish a baseline for our experiments, considering its simplicity. The next uses random grocery items, such as bananas, bread, milk, and other objects. This simulation is meant to be more complicated and to test the capabilities of the model in determining between pixel color changes and multiple color objects. Instead of a video, the vision model relies on a snapshot picture before and after the objects were moved. This allows for comparison between simpler and more complicated experiments between the two simulations. The vision model must detect and match the objects between the two pictures to adjust them to their original positions. Both simulation setups are in MuJoCo physics simulator with the Robosuite framework, and a simulated Frank Panda robot arm. 
+There are two versions of our proposed system we tested on, which follow similar strategies but differ in the environment setup in their pipelines. The first version uses simple colored cubes, which each have a separate assigned color to them. The RGB-D camera records a video of object movement, and then the video is analyzed by our vision model, where it organizes everything based on color. This version is mainly to establish a baseline for our experiments, considering its simplicity. The next uses random grocery items, such as cans, cereal, bread, and other random objects. This simulation is meant to be more complicated and to test the capabilities of the model in determining between pixel color changes and multiple color objects. Instead of a video, the vision model relies on a snapshot picture before and after the objects were moved. This allows for comparison between simpler and more complicated experiments between the two simulations. The vision model must detect and match the objects between the two pictures to adjust them to their original positions. Both simulation setups are in MuJoCo~\cite{todorov2012mujoco} physics simulator with the Robosuite~\cite{zhu2020robosuite} framework, and a simulated Franka Panda robot arm. 
 
 \begin{figure}[H]
     \centering
@@ -49,30 +51,51 @@ There are two versions of our proposed system we tested on, which follow the sam
     \label{fig:setups}
 \end{figure}
 
-Essentially, each simulation system has the same four steps in its pipeline. The first is it has a RGB-D record the table, which includes the color and depth images to determine correct placement. The second is it must find each object, determine its position in the 3D table environment, and decide which objects were moved. To determine which object was moved, the model determines its identifier, original position, and its current position before moving it back. Finally, the robot returns the object back to its original position on the table and the system determines whether that was a correct movement. 
+\subsection{Pipeline overview}
 
-\begin{figure}[H]
+Essentially, each simulation system has the same four steps in its pipeline. The first is it has an \mbox{RGB-D} record the table, which includes the color and depth images to determine correct placement. The second is it must find each object, determine its position in the 3D table environment, and decide which objects were moved. To determine which object was moved, the model determines its identifier, original position, and its current position before moving it back. Finally, the robot returns the object back to its original position on the table and the system determines whether that was a correct movement. 
+
+\begin{figure}[t]
     \centering
     \includegraphics[width=\textwidth]{pipeline.png}
-    \caption{(a) Cube baseline pipeline for model analysis on simple vision tasks. (b) Random object
-    pipeline for advanced model testing on complex vision tasks.}
+    \caption{(a) Cube pipeline for identifying moved cubes. (b) Random object
+    pipeline for identifying moved random objects.}
     \label{fig:pipeline}
 \end{figure}
 
-For the robot arm to move an object back to its original position, a reference scene of the table before any displacement occurred is required, which is accomplished with either a video or snapshot of the table. For the random object simulation, the robot adjusts its arm to a fixed position over the table, so that the camera can take a snapshot of the environment. This snapshot includes object information, its color appearance, and its 3D position. Once the object is moved, the the robot arm returns to the same position, takes another scene snapshot and compares them. In contrast, for the simpler cube pipeline, the reference scene starts at the beginning of the video when the table is still in its original settings, and then adjusts once the scene is finalized. 
+For the robot arm to move an object back to its original position, a reference scene of the table before any displacement occurred is required, which is accomplished with either a video or snapshot of the table. For the random object simulation, the robot adjusts its arm to a fixed position over the table, so that the camera can take a snapshot of the environment. This snapshot includes object information, its color appearance, and its 3D position. Once the object is moved, the robot arm returns to the same position, takes another scene snapshot and compares them. In contrast, for the simpler cube pipeline, the reference scene starts at the beginning of the video when the table is still in its original settings, and then adjusts once the scene is finalized. 
 
 
-There are two cameras used for experimenting, the external camera and the RGB-D wrist camera. The external camera is attached to the ceiling of the environment and is used to take snapshots of the table's scenes. The RGB-D wrist camera is attached to the robot arm and is used to analyze the scene from the robot's perspective. 
+There are two cameras used for experimenting, the external camera and the RGB-D wrist camera. The external camera is fixed above and in front of the table and is used to take snapshots of the table's scenes. The RGB-D wrist camera is attached to the robot arm and is used to analyze the scene from the robot's perspective. 
 
+\subsection{Cube pipeline}
+
+\paragraph{Locating the moved cube.}
 For the cube pipeline, the way of identifying and analyzing the object positions is fairly straightforward. For each pixel in the cube's region, a depth image is used to determine object position in the 3D space and how far it is from the robot. Therefore, each pixel is converted into a 3D point on the table using each visible side of the cube. Due to the external camera being fixed, the highest points come from the top side of the cube, meaning that the top side is used for analyzing the cube. The median values of the top side are used to find its center, and then shifted down to find the center of the cube. 
 
-Following this way of identifying a cube object, there are two different methods used to find its start and end positions. The first uses the snapshot, which is where the model assumes that the object is still during the first and last $20\%$ of the video, and relies on the median values of the object's position in those frames. The second method is more computationally expensive, and uses the full video clip, and begins at the start of the video recording. For each frame update, it keeps adding frames while the cube is within one centimeter of its starting position, and uses the median value from those frames. Then, it does the same strategy from the end of the video in reverse to find its final position. To determine which object was displaced, it is measured how far the object moved from its original and final positions, and it reports the objects with the most displacement past a normal threshold. 
+\paragraph{Determining start and end positions.}
+Following this way of identifying a cube object, there are two different methods used to find its start and end positions. The first uses the snapshot, which is where the model assumes that the object is still during the first and last $20\%$ of the video, and relies on the median values of the object's position in those frames. The second method uses the full video clip, and begins at the start of the video recording. For each frame update, it keeps adding frames while the cube is within 1\,cm of its starting position, and uses the median value from those frames. Then, it does the same strategy from the end of the video in reverse to find its final position. To determine which object was displaced, it is measured how far the object moved from its original and final positions, and it reports the objects with the most displacement past a normal threshold. 
 
-The randomized object pipeline requires more care when determining how to identify objects and their positions. They are unable to be identified by simplistic colors, so two vision models are used. The first is Grounding DINO which gives the objects names given their type and draws a box in its memory around each object in the scene it identified. Then, SAM 2 outlines the exact pixels that are outside the box the other model drew, and uses the depth image to create a 3D position from those pixels. Objects are matched between the reference and new snapshots by being paired with the same types, similar pairs, and then distance is used to determine displacement for them. The object that has the most displacement is then determined to have moved.
+\paragraph{Moving the cube.}
+Since all the cube objects are the same, besides color, the robot uses fixed movements. There is the gripper, which is the hand part of the arm, that moves above the cube, grabs it, takes it back to its original position, and releases it there. This is quite simple for the cube setup, considering the cubes are easily identifiable and have a set shape that does not have to be readjusted for.
 
-Since all the cube objects are the same, besides color, the robot uses fixed movements. There is the gripper, which is the hand part of the arm, that moves above the cube, grabs it, takes it back to its original position, and releases it there. For the randomized object pipeline, the objects have different shapes and color schemes, so another model, GG-CNN, is needed to look at the depth images of the objects and rank different ways for the gripper to grab the object. Once it is determined how to grab the object, the robot arm uses this method to take the object back to its original position. This planning model has to search for the optimal path for the arm to move to avoid displacing the objects further, which requires RCC-Connect, which is a method for growing two trees of positions to pick from and searching through them. It uses these two trees of positions by searching through them until they meet at an optimal position and then uses that method. 
+\subsection{Random-object pipeline}
 
-To verify object placement, the robot adjusts back to its original position and takes a new snapshot of the scene to compare to the original snapshot. The vision model system then finds the object in this new snapshot and compares it to the original reference scene snapshot. Then, it determines if the object is within 2.5 centimeters from the original position, which dictates whether the run was successful or not. If it is farther than that position or cannot be detected, the run is considered a failure. 
+\paragraph{Locating the moved object.}
+The randomized object pipeline requires more care when determining how to identify objects and their positions. They are unable to be identified by simplistic colors, so two vision models are used (Figure~\ref{fig:perception}). The first is Grounding DINO~\cite{liu2024groundingdino} which gives the objects names given their type and draws a box in its memory around each object in the scene it identified. Then, SAM 2~\cite{ravi2024sam2} outlines the exact pixels that are inside the box the other model drew, and uses the depth image to create a 3D position from those pixels. Objects are matched between the reference and new snapshots by being paired with the same types, similar pairs, and then distance is used to determine displacement for them. The object that has the most displacement is then determined to have moved.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{perception.png}
+    \caption{RGB-D wrist camera views from the random object setup before and after a can was moved. (a, b) Grounding DINO boxes with confidence scores, which showcases how it detects objects. (c, d) SAM 2 masks inside those boxes to identify objects.}
+    \label{fig:perception}
+\end{figure}
+
+\paragraph{Moving the object.}
+For the randomized object pipeline, the objects have different shapes and color schemes, so another model, GG-CNN~\cite{morrison2018ggcnn}, is needed to look at the depth images of the objects and rank different ways for the gripper to grab the object. Once it is determined how to grab the object, the robot arm uses this method to take the object back to its original position. This planning model has to search for the optimal path for the arm to move to avoid displacing the objects further, which requires RRT-Connect~\cite{kuffner2000rrtconnect}, which is a method for growing two trees of positions to pick from and searching through them. It uses these two trees of positions by searching through them until they meet at an optimal position and then uses that method. 
+
+\paragraph{Verifying object placement.}
+To verify object placement, the robot adjusts back to its original position and takes a new snapshot of the scene to compare to the original snapshot. The vision model system then finds the object in this new snapshot and compares it to the original reference scene snapshot. Then, it determines if the object is within 2.5\,cm from the original position, which dictates whether the run was successful or not. If it is farther than that position or cannot be detected, the run is considered a failure. 
 
 \section{Experiments}
 
@@ -91,7 +114,7 @@ displacement applied to each trial. The two six-cube scenes shared the same
 cube poses and trajectory, with the last cube changed from blue to red.
 
 The OpenCV baseline kept the largest connected region for each color. The
-updated detector kept every separate region that passed the same size filter.
+updated detector kept every separate region that passed the same size filter (Figure~\ref{fig:two-red-trackers}).
 We used depth and camera calibration to estimate where each detected cube
 was on the table. In each frame, the tracker compared those positions with
 the last known positions of tracks of the same color. It matched the closest
@@ -101,24 +124,38 @@ A matched detection kept the track's ID, and an unmatched detection received
 a new ID. Both methods used the same endpoint estimator,
 which takes median positions over the first and last 20\% of the recording.
 
-\paragraph{Different trajectories experiment.}
-These experiments test whether the path objects take affects the ability of the vision model system to determine its displacement and adjust its position accordingly. In this test, there is a standard three cubes of varying colors, which are red, blue, and green. Only one cube will be moved here, considering the goal will be to see how the model reacts to the recording, given erratic movement. The recording will be a standard of four seconds and five frames per second, using RGB-D. 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{two_red_trackers.png}
+    \caption{How the color baseline vs the instance tracker determines cube position. (a) The color baseline keeps only the largest region of each color, so one red cube is not tracked. (b) The instance tracker gives each cube its own track ID instead.}
+    \label{fig:two-red-trackers}
+\end{figure}
 
-To test various trajectories, four path shapes were created. There is a straight path that moves a cube a given distance in a straight line. A detour path that takes a partial straight path but then changes it in a given direction, ranging 5-12 centimeters off the path. The zigzag path simulates moving the object with three different bends at 3-8 centimeters differences, alternating which side bends, to create the given pattern. The final path style is erratic, which is where an object will randomly bend between 2-5 times, randomly stop and start, and move at randomized speed. These are necessary to see how the different displacements between varied and complicated paths affect the ability of the model system to determine where an object moved and how to return it to its original position. The erratic path test is to take this one step further, and see how the system reacts given a heavily random trajectory. Also, it was tested whether having the cube pass in close proximity to another cube would cause confusion in the model, given various proximity distances of 1, 3, and 6 centimeters.
+\paragraph{Different trajectories and near passes experiment.}
+These experiments test whether the path objects take affects the ability of the vision model system to determine its displacement and adjust its position accordingly. In this test, there is a standard three cubes of varying colors, which are red, blue, and green. Only one cube will be moved here, considering the goal will be to see how the model reacts to the recording, given erratic movement. The recording will be a standard of 4\,s and five frames per second, using RGB-D. 
 
-Given these paths to test, the snapshot and full clip methods were used to test the trajectories. The snapshot method was the main method, which is where the first and last $20\%$ of the recording are used for analyzing the displacement. The full clip method is a baseline full evaluation of the whole recording. The various paths are recorded and tested, so that there are 10 scenes each for evaluation. They are recorded with the external camera and also with the wrist camera to see how the displacement is affected at different angles of the environment.  
+To test various trajectories, four path shapes were created (Figure~\ref{fig:path-shapes}). There is a straight path that moves a cube a given distance in a straight line. A detour path that takes a partial straight path but then changes it in a given direction, ranging 5-12\,cm off the path. The zigzag path simulates moving the object with three different bends at 3-8\,cm differences, alternating which side bends, to create the given pattern. The final path style is erratic, which is where an object will randomly bend between 2-5 times, randomly stop and start, and move at randomized speed. These are necessary to see how the different displacements between varied and complicated paths affect the ability of the model system to determine where an object moved and how to return it to its original position. The erratic path test is to take this one step further, and see how the system reacts given a heavily random trajectory. Also, it was tested whether having the cube pass in close proximity to another cube would cause confusion in the model, given various proximity distances of 1, 3, and 6\,cm.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{path_shapes.png}
+    \caption{Showcase of each tested trajectory path. Paths share the same start and end positions, but follows a different pattern. The erratic path is randomized, so this is only a potential path.}
+    \label{fig:path-shapes}
+\end{figure}
+
+Given these paths to test, the snapshot and full clip methods were used to test the trajectories. The snapshot method was the main method, which is where the first and last $20\%$ of the recording are used for analyzing the displacement. The full clip method is a baseline full evaluation of the whole recording. The various paths are recorded and tested, so that there are 10 scenes each for evaluation. They are recorded with the external camera to see how the displacement is affected from a fixed angle of the environment.  
 
 
 \paragraph{Camera frame-rate experiment.}
-We generated ten four-second MuJoCo episodes using the erratic trajectory
+We generated ten four-second MuJoCo runs using the erratic trajectory
 configuration with master seed 5415. Each scene contained three upright
 5\,cm cubes, one red, one green, and one blue, and one cube followed a
 scripted path with bends, speed changes, and pauses. We replayed each
-episode with the same fixed external camera at 1, 5, and 15 FPS, producing
+run with the same fixed external camera at 1, 5, and 15 FPS, producing
 30 paired recordings of $640 \times 480$ RGB and metric depth images.
 Each recording included both endpoints and contained 5, 21, or 61 frames,
 respectively. Replay metadata provided frame timestamps and camera
-calibration, while the episode files provided the moved object's identity
+calibration, while the run files provided the moved object's identity
 and its original and displaced poses for scoring.
 
 \paragraph{Mixed-object restoration experiment.}
@@ -134,55 +171,65 @@ the same seed and layout.
 To evaluate the effects of obstacles, 18 trials were conducted using the random-object pipeline. The can, lemon, and bread 
 were individually displaced across three scene seeds (5, 6, 
 and 7), with and without an additional cereal box in the 
-carry path. In addition, we evaluated restoration in scenes containing three, five, and six cubes to investigate the effects of increased tabletop density.
+carry path (Figure~\ref{fig:obstacle-scene}). In addition, we evaluated restoration in scenes containing three, five, and six cubes to investigate the effects of increased tabletop density.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{obstacle_scene.png}
+    \caption{How obstacle obstruction adjusts an object's path. (a) Reference scene with a cereal box obstacle. (b) A can is moved, with the cereal box between it and its original position.}
+    \label{fig:obstacle-scene}
+\end{figure}
 
 \subsection{Evaluation metrics}
-For the same-color experiment, we measured the 3D Euclidean distance between each
-predicted endpoint and the corresponding ground-truth position of the moving
-cube. We scored the robot return separately using the moving cube's settled
-position error and the largest shift of either neighboring cube.
 
-For the different trajectories experiments, the snapshot and full clip methods were compared. The 3D Euclidean distance between each endpoint and the ground-truth start and end positions were taken into account. It was also recorded whether the predictor identified the correct object that was moved, and how much gap there was between other objects. The gap was recorded to see if it had any affect on the ability of the model to differentiate the moved cube. A successful completion was counted if the object was within 2 cm of its original position and if surrounding objects did not move more than 5 mm due to its movement. 
+\paragraph{Shared metrics.}
+For all experiments, identification accuracy was the fraction of runs in
+which the predicted object matched the moved object. Start and end errors were the 3D Euclidean distances to the ground
+truths at each endpoint. For the restoration task, we measured the settled object's 3D
+distance from its original position and the largest 3D shift among the other
+objects. The restoration success rate was calculated as the proportion of trials
+that met the current experiment's success objective.
 
-For the trajectory and frame-rate experiments, identification accuracy was
-the fraction of episodes in which the predicted object matched the moved
-cube. Start and end localization errors were the 3D Euclidean distances to
-the simulator ground truth at each endpoint. A perception trial passed if
-the identity matched and both errors were at most 20\,mm. The trajectory
-experiment also recorded the closest gap between objects along the path.
-
-For cube restoration, we measured the settled object's 3D distance from its
-original position and the largest 3D shift among the other cubes. A return
-passed if the robot grasped the correct cube, lifted it by at least 80\,mm,
-released it onto the tabletop, and completed the motion with at most 20\,mm
-of placement error and 5\,mm of neighboring-cube shift.
-
-For mixed-object restoration, a successful run required selecting the
-correct object and completing the planned return with at most 25\,mm of
+\paragraph{Success criteria.}
+For the trajectory and frame-rate experiments, a perception trial passed if
+the identified object matched up and both their errors were at most 20\,mm. For cube
+restoration, a return only passed if the robot grasped the correct cube, lifted it
+by at least 80\,mm, placed it on the tabletop, and then completed the simulation
+with at most 20\,mm of placement error and 5\,mm of neighbor shift.
+For the mixed-object restoration experiment, a successful run required picking the
+correct object and finishing the return with at most 25\,mm of
 visual placement error, 20\,mm of simulator placement error, and 8\,mm of
-neighbor shift. Visual error used the wrist RGB-D estimates. Simulator
+neighbor shift. The visual error used the wrist RGB-D estimates and the simulator
 errors used the settled object positions.
 
-For the obstacle and scene complexity experiments, restoration success rate was calculated as the proportion of trials that satisfied the corresponding pipeline's restoration criteria. We also measured the mean 3D Euclidean distance between the object's final simulator position and its original position for trials that reached or attempted placement. Failures were categorized according to the stage at which they occurred, including scene perception, motion execution, and placement verification. For the mixed-object pipeline, we additionally recorded the number of carry segments to evaluate the effect of obstacles on motion planning complexity. Trials that terminated during scene perception were included in the overall success rate but excluded from mean placement error.
+\paragraph{Same-color cube experiment.}
+For the same-color experiment, the robot return was measured separately using the moving cube's settled position error and the largest shift of either neighboring cube. This was to help accurately determine how duplicate colored cubes were affected by the surrounding environment. 
+
+\paragraph{Different trajectories and near passes experiment.}
+For the different trajectories experiments, the snapshot and full clip methods were compared to see how they were affected following the various tested trajectory paths. It was also recorded how much gap there was between other cubes and the moved cube. The gap was recorded to see if it had any effect on the ability of the model to differentiate the moved cube.
+
+\paragraph{Obstacle and scene complexity experiment.}
+For the obstacle and scene complexity experiment, scene perception, motion execution, and placement verification were taken into account given a current obstacle setup. For the mixed-object setup, the number of carry segments was recorded to evaluate the effect of obstacles on motion planning complexity. Trials that ended early during scene perception were included in the overall success rate but were excluded from mean placement error.
 
 \subsection{Results}
 
-\subsubsection{Same-color cubes}
+\paragraph{Same-color cubes.} Table~\ref{tab:same-color-cubes} compares the color baseline and the instance tracker for same color cube simulations.
 
 \begin{table}[H]
   \centering
-  \caption{Endpoint errors in millimeters, with one RGB-D recording per scene.}
+  \small
+  \caption{Position errors for different same color cube setups.}
   \label{tab:same-color-cubes}
   \begin{tabular}{lrrrr}
-    \hline
+    \toprule
     & \multicolumn{2}{c}{Color baseline} & \multicolumn{2}{c}{Instance tracker} \\
-    Red cubes / total & Start & End & Start & End \\
-    \hline
+    Red cubes / total & Start (mm) & End (mm) & Start (mm) & End (mm) \\
+    \midrule
     2 / 3 & 218.18 & 1.65 & 2.03 & 1.65 \\
     3 / 5 & 473.84 & 511.04 & 2.12 & 2.71 \\
     5 / 6 & 234.06 & 441.71 & 2.30 & 1.89 \\
     6 / 6 & 234.06 & 441.71 & 2.30 & 1.89 \\
-    \hline
+    \bottomrule
   \end{tabular}
 \end{table}
 
@@ -192,159 +239,166 @@ shifted by at most 0.22\,mm. The restoration code used the displaced scene to ma
 the local track label to the unique same-color cube within 2\,cm of the
 predicted pickup. The predicted coordinates guided the pickup and return.
 
-\subsubsection{Different trajectories}
+\paragraph{Different trajectories and near passes.} Table~\ref{tab:paths} compares the snapshot and full clip methods across three set paths and a randomized erratic path. Table~\ref{tab:near-passes} compares how near passes affect object identification.
 
 \begin{table}[H]
   \centering
-  \caption{Position errors for different trajectories RGB-D external and wrist recordings.}
+  \small
+  \caption{Position errors for different trajectory paths over ten runs
+  per setup.}
   \label{tab:paths}
-  \begin{tabular}{lrrr}
-    \hline
-    Setup & Closest gap (cm) & Start error (mm) & End error (mm) \\
-    \hline
-    Straight              & 2.0--13.0 & 1.54 / 1.54 & 1.54 / 1.54 \\
-    Detour (1 bend)       & 2.0--14.7 & 1.54 / 1.54 & 1.54 / 1.54 \\
-    Zigzag (3 bends)      & 2.0--11.5 & 1.54 / 1.54 & 1.54 / 1.54 \\
-    Erratic               & 2.0--11.5 & 2.43 / 1.54 & 1.70 / 1.54 \\
-    Near pass, 1\,cm      & 1.1--2.0  & 1.83 / 1.83 & 1.53 / 1.53 \\
-    Near pass, 3\,cm      & 3.1--3.9  & 1.61 / 1.61 & 1.67 / 1.67 \\
-    Near pass, 6\,cm      & 6.1--6.9  & 1.72 / 1.72 & 1.62 / 1.62 \\
-    \hline
+  \begin{tabular}{lrrrrrr}
+    \toprule
+    & \multicolumn{2}{c}{Snapshot} & \multicolumn{2}{c}{Full clip} & & \\
+    Setup & Start (mm) & End (mm) & Start (mm) & End (mm) & Correct ID & Returned \\
+    \midrule
+    Straight         & 1.54 & 1.54 & 1.54 & 1.54 & 10/10 & 10/10 \\
+    Detour (1 bend)  & 1.54 & 1.54 & 1.54 & 1.54 & 10/10 & 10/10 \\
+    Zigzag (3 bends) & 1.54 & 1.54 & 1.54 & 1.54 & 10/10 & 10/10 \\
+    Erratic          & 2.43 & 1.70 & 1.54 & 1.54 & 10/10 & 10/10 \\
+    \bottomrule
   \end{tabular}
 \end{table}
-
-For the erratic trajectory, the snapshot method had a mean start
-localization error of 2.43\,mm. The frame-rate comparison below reports
-robot placement error separately. The two prediction methods had similar
-endpoint errors for the other paths in Table~\ref{tab:paths}.
-
-\subsubsection{Cube camera frame rate}
-
-We replayed the same ten seeded erratic-motion episodes at 1, 5, and 15 frames
-per second (FPS) using the external RGB-D camera. Each scene had three
-distinct-color cubes and one displaced cube. At each rate, we used both the
-snapshot and full-clip predictors and attempted a robot return for each
-prediction. Table~\ref{tab:frame-rate} reports 3D endpoint errors against
-simulator ground truth and final placement error after the cube settled.
 
 \begin{table}[H]
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
-  \caption{Frame-rate comparison over ten paired cube episodes per condition.
-  Errors are in millimeters. Start and end errors are means.}
-  \label{tab:frame-rate}
-  \begin{tabular}{rlrrrrrr}
-    \hline
-    & & & & & & \multicolumn{2}{c}{Placement error} \\
-    FPS & Method & Correct ID & Start & End & Returns & Mean & Max. \\
-    \hline
-     1 & Snapshot  & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 & 6.14 \\
-     1 & Full clip & 10/10 & 1.54 & 1.56 & 10/10 & 2.24 & 4.39 \\
-     5 & Snapshot  & 10/10 & 2.43 & 1.70 & 10/10 & 3.38 & 13.29 \\
-     5 & Full clip & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 & 6.14 \\
-    15 & Snapshot  & 10/10 & 2.43 & 1.70 & 10/10 & 3.38 & 13.29 \\
-    15 & Full clip & 10/10 & 1.54 & 1.54 & 10/10 & 2.42 & 6.14 \\
-    \hline
-  \end{tabular}
+  \caption{Position errors for near passes over ten runs per setup.}
+  \label{tab:near-passes}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrrrrrrr}
+    \toprule
+    & & \multicolumn{2}{c}{Snapshot} & \multicolumn{2}{c}{Full clip} & & \\
+    Setup & Closest gap (cm) & Start (mm) & End (mm) & Start (mm) & End (mm) & Correct ID & Returned \\
+    \midrule
+    Near pass, 1\,cm & 1.1--2.0 & 1.83 & 1.53 & 1.83 & 1.53 & 10/10 & 10/10 \\
+    Near pass, 3\,cm & 3.1--3.9 & 1.61 & 1.67 & 1.61 & 1.67 & 10/10 & 10/10 \\
+    Near pass, 6\,cm & 6.1--6.9 & 1.72 & 1.62 & 1.72 & 1.62 & 10/10 & 10/10 \\
+    \bottomrule
+  \end{tabular}}
 \end{table}
+
+The near pass experiments showed that passing near another object did not cause distortion in the video. As in, it did not cause significant issues in being able to identify objects and calculate displacement.
+
+\paragraph{Cube camera frame rate and mixed-object restoration.} Table~\ref{tab:frame-rate} compares how the camera frame rate affects the snapshot and full clip methods, and Table~\ref{tab:mixed-restoration} shows the restoration results for each object.
+
+\begin{table}[H]
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \caption{Position and placement errors for frame rate comparison over ten paired cube runs per condition. Placement error is the mean, with the maximum in parentheses.}
+  \label{tab:frame-rate}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{rrrrrrrrr}
+    \toprule
+    & \multicolumn{3}{c}{Snapshot} & \multicolumn{3}{c}{Full clip} & & \\
+    FPS & Start (mm) & End (mm) & Placement (mm) & Start (mm) & End (mm) & Placement (mm) & Correct ID & Returned \\
+    \midrule
+     1 & 1.54 & 1.54 & 2.42 (6.14)  & 1.54 & 1.56 & 2.24 (4.39) & 10/10 & 10/10 \\
+     5 & 2.43 & 1.70 & 3.38 (13.29) & 1.54 & 1.54 & 2.42 (6.14) & 10/10 & 10/10 \\
+    15 & 2.43 & 1.70 & 3.38 (13.29) & 1.54 & 1.54 & 2.42 (6.14) & 10/10 & 10/10 \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+We replayed the same ten seeded erratic-motion runs at 1, 5, and 15 frames
+per second (FPS) using the external RGB-D camera. Each scene had three
+distinct-color cubes and one displaced cube. At each rate, we used both the
+snapshot and full-clip predictors and attempted a robot return for each
+prediction. We report 3D endpoint errors against
+simulator ground truth and final placement error after the cube settled.
 
 All 60 perception trials met the joint identity and localization criteria.
 The largest neighboring-cube shift across all 60 returns was 0.22\,mm.
-
-\subsubsection{Mixed-object restoration}
-
-In a separate experiment, we tested the can, lemon, and bread as displaced
-targets in the mixed-object pipeline. Each trial used seed 5, CPU inference,
-and a scene without added clutter. The pipeline used settled wrist RGB-D
-views to identify the displaced object and verify the final placement.
-The visual and simulator errors in Table~\ref{tab:mixed-restoration} each
-measure the distance from the corresponding reference position.
+For the erratic trajectory, the snapshot method had a mean start
+localization error of 2.43\,mm. The two prediction methods had similar
+endpoint errors for the other paths.
 
 \begin{table}[H]
   \centering
   \small
   \setlength{\tabcolsep}{5pt}
-  \caption{Mixed-object restoration with one trial per target at seed 5.
-  Errors and maximum neighbor shifts are in millimeters.}
+  \caption{Visual and placement error for mixed object restoration with one trial per target.}
   \label{tab:mixed-restoration}
-  \begin{tabular}{llrrrl}
-    \hline
-    Target & Selected & Visual error & Sim.\ error & Shift & Outcome \\
-    \hline
-    Can   & Can   &  2.94 &  2.89 & 0.05 & Passed \\
-    Lemon & Lemon &  8.21 &  8.61 & 0.03 & Passed \\
-    Bread & Bread & 27.67 & 27.92 & 0.24 & Failed \\
-    \hline
+  \begin{tabular}{llrrrr}
+    \toprule
+    Target & Selected & Visual error (mm) & Placement error (mm) & Max neighbor shift (mm) & Returned \\
+    \midrule
+    Can   & Can   &  2.94 &  2.89 & 0.05 & 1/1 \\
+    Lemon & Lemon &  8.21 &  8.61 & 0.03 & 1/1 \\
+    Bread & Bread & 27.67 & 27.92 & 0.24 & 0/1 \\
+    \bottomrule
   \end{tabular}
 \end{table}
 
-\subsubsection{Obstacles and scene complexity}
+In a separate experiment, we tested the can, lemon, and bread as displaced
+targets in the mixed-object pipeline. Each trial used seed 5, CPU inference,
+and a scene without added clutter. The pipeline used settled wrist RGB-D
+views to identify the displaced object and verify the final placement.
+The visual and simulator errors each
+measure the distance from the corresponding reference position.
+
+\paragraph{Obstacles and scene complexity.} Table~\ref{tab:obstacle-results} shows how  each tabletop setup was restored and its mean placement error given the current run.
 
 \begin{table}[H]
-\centering
-\small
-\begin{tabular}{lrrrr}
-\hline
-Condition & Trials & Success & Rate & Mean Error (mm) \\
-\hline
-3 grocery items & 9 & 6 & 66.7\% & 9.35 \\
-4 grocery items & 9 & 1 & 11.1\% & 13.18 \\
-3 cubes & 1 & 1 & 100\% & 0.97 \\
-5 cubes & 3 & 1 & 33.3\% & 16.74 \\
-6 cubes & 1 & 1 & 100\% & 5.93 \\
-\hline
-\end{tabular}
-\caption{Restoration performance across different tabletop 
-configurations. Mean placement error excludes trials that 
-terminated before grasping.}
-\label{tab:obstacle-results}
+  \centering
+  \small
+  \caption{Restoration performance across different tabletop
+  configurations. Mean placement error excludes trials that
+  terminated before grasping.}
+  \label{tab:obstacle-results}
+  \begin{tabular}{lrr}
+    \toprule
+    Setup & Returned & Placement error (mm) \\
+    \midrule
+    3 random items & 6/9 (66.7\%) & 9.35 \\
+    4 random items & 1/9 (11.1\%) & 13.18 \\
+    3 cubes & 1/1 (100\%) & 0.97 \\
+    5 cubes & 1/3 (33.3\%) & 16.74 \\
+    6 cubes & 1/1 (100\%) & 5.93 \\
+    \bottomrule
+  \end{tabular}
 \end{table}
 
-As shown in Table~\ref{tab:obstacle-results}, introducing 
+Introducing
 the cereal box reduced the number of successful restorations 
 from six to one across nine trials per condition. Eight of 
 the nine cluttered trials terminated during scene 
 perception. For the successful cluttered can trial at 
 seed 5, the number of carry segments increased from one 
-to ten, while placement error increased from 3.07 mm 
-to 13.18 mm.
+to ten, while placement error increased from 3.07\,mm 
+to 13.18\,mm.
 
 \begin{table}[H]
-    \centering
-    \small
-    \begin{tabular}{lrr}
-        \hline
-        Outcome & Without obstacle & With obstacle \\
-        \hline
-        Successful restoration & 6 & 1 \\
-        Scene perception failure & 2 & 8 \\
-        Placement verification failure & 1 & 0 \\
-        \hline
-        Total & 9 & 9 \\
-        \hline
-    \end{tabular}
-    \caption{Distribution of restoration outcomes with 
-    and without an additional obstacle.}
-    \label{tab:obstacle-failures}
+  \centering
+  \small
+  \caption{Distribution of restoration outcomes with
+  and without an additional obstacle.}
+  \label{tab:obstacle-failures}
+  \begin{tabular}{lrr}
+    \toprule
+    Outcome & Without obstacle & With obstacle \\
+    \midrule
+    Successful restoration & 6 & 1 \\
+    Scene perception failure & 2 & 8 \\
+    Placement verification failure & 1 & 0 \\
+    \midrule
+    Total & 9 & 9 \\
+    \bottomrule
+  \end{tabular}
 \end{table}
 
-As shown in Table~\ref{tab:obstacle-failures}, introducing an obstacle increased the number of scene perception failures from two to eight across nine trials per condition. These failures occurred before the robot attempted to grasp the displaced object, indicating that visual perception was the primary bottleneck in cluttered environments. Missing objects and duplicate object classifications prevented the system from establishing consistent correspondences between the reference and displaced scenes. The only cluttered trial that passed the scene perception stage successfully completed restoration.
+Introducing an obstacle increased the number of scene perception failures from two to eight across nine trials per condition. These failures occurred before the robot attempted to grasp the displaced object, indicating that visual perception was the primary bottleneck in cluttered environments. Missing objects and duplicate object classifications prevented the system from establishing consistent correspondences between the reference and displaced scenes. The only cluttered trial that passed the scene perception stage successfully completed restoration.
 
 
 
 \subsection{Analysis and discussions}
 
-\pending{Compare the tested scenes. Did observing the motion help preserve
-identity? What happened when similar objects passed close together or
-swapped behind an occlusion? For each representative failure, show the
-first stage where the system went wrong: detection, identity association,
-localization, grasping, or placement. For swaps, also examine whether the
-robot could free both destinations. Ground the discussion in measured
-results and example frames.}
+\paragraph{Same-color cubes.}
 
 In the two-red-cube experiment, the baseline used the stationary red cube's
-position as its start estimate. Between 2.2 and 2.4 seconds into the RGB-D
+position as its start estimate. Between 2.2 and 2.4\,s into the RGB-D
 recording, it switched to the moving red cube while keeping the same track
 ID. Both trackers ended on the moving
 cube, which explains their identical end errors in
@@ -358,21 +412,27 @@ scenes produced the same measured errors after the last cube changed
 from blue to red. Repeated trials would be needed to estimate
 failure rates.
 
-In the different trajectories experiment, both prediction methods performed well given the complicated paths. When the cube was relatively still at the start and end of the recordings, it was able to perform better than if it was moving still. The snapshot method relies on taking a median of the first and last five frames, so it was able to determine correct position given that the cube was relatively stable in those frames. For most of the tests, specifically the straight, detour, and zigzag path tests, the snapshot and full clip methods had equivalent start and end error. However, on the erratic path test in Table~\ref{tab:paths}, the movement of the object was more randomized, so the snapshot method had more difficulty determining displacement and position. Therefore, the start and end error was higher than the full clip method. To be more precise, the full clip method keeps frames that are within 1 cm of the object's current position, so it is able to be more precise when determining position. A similar trend was noted on the near pass tests, where the start and end error for both methods were equivalent. This is because each object had a distinct color, so there was minimal confusion for the model when classifying the correctly moved object. 
+\paragraph{Different trajectories and near passes.}
+
+In the different trajectories experiment, both prediction methods performed well given the complicated paths. When the cube was relatively still at the start and end of the recordings, it was able to perform better than if it was moving still. The snapshot method relies on taking a median of the first and last five frames, so it was able to determine correct position given that the cube was relatively stable in those frames. For most of the tests, specifically the straight, detour, and zigzag path tests, the snapshot and full clip methods had equivalent start and end error. However, on the erratic path test in Table~\ref{tab:paths}, the movement of the object was more randomized, so the snapshot method had more difficulty determining displacement and position. Therefore, the start and end error was higher than the full clip method. To be more precise, the full clip method keeps frames that are within 1\,cm of the object's current position, so it is able to be more precise when determining position. A similar trend was noted on the near pass tests in Table~\ref{tab:near-passes}, where the start and end error for both methods were equivalent. This is because each object had a distinct color, so there was minimal confusion for the model when classifying the correctly moved object. 
+
+\paragraph{Cube camera frame rate and mixed-object restoration.}
 
 All three frame rates yielded identical identification and return counts.
 At 5 and 15 FPS, the full-clip method reduced mean start error from 2.43 to
 1.54\,mm and mean placement error from 3.38 to 2.42\,mm. At 1 FPS, each
 snapshot endpoint window contained a single frame, captured at time 0 or
-4 seconds. The snapshot mean start error was 1.54\,mm. The results cover
+4\,s. The snapshot mean start error was 1.54\,mm. The results cover
 ten simulated scenes with one displaced cube and camera sampling aligned
-to the episode endpoints.
+to the run endpoints.
 
 In the mixed-object trial, the Panda correctly selected and lifted the bread,
 but the final visual error of 27.67\,mm exceeded the 25\,mm verification
 threshold. The simulator measured 27.92\,mm of placement error. Repeating the
 bread trial at the same seed reproduced the result. Additional scene seeds
 would be needed to estimate restoration success for each object category.
+
+\paragraph{Obstacles and scene complexity.}
 
 The obstacle experiments demonstrated that additional 
 objects can affect both visual perception and motion 
@@ -394,7 +454,7 @@ relationship between tabletop density and restoration
 performance.
 
 \section{Conclusion}
-In this project, the goal was to create a simulated robot arm system that detects when an object on a table has been moved, determines its displacement, and returns it to its original position. We managed to succeed in our goal and then continue testing its durability and experimenting with various factors that affect the robot's vision system. Two baseline simulations were used and altered for experiment testing. They were simulated in MuJoCo and Robosuite. The first simulation baseline was the cube setup which tracked colored cubes through RGB-D video. The second simulation was the random object setup which compared before and after images of the tabletop environment using Grounding DINO, GG-CNN, and RRT-Connect. Based on the experiments performed, the cube simulation provided the most reliable results and had the most potential for experimentation. The instance tracker used kept errors under 3 mm in the same color cube experiments, where the color baseline was off by over 200 mm. All of the path trajectories experimented with still kept the error under 2.5 mm of error. However, the randomized erratic path technique caused a higher error for the snapshot method over the full clip method. Whether an object passed closely near another object also did not affect the ability of the system to correctly identify the moved object. It was also concluded that changing the frame rate from the default did not affect which cube was chosen as the displaced object and whether it was returned properly or not. However, on the random object pipeline, it was able to return some of the objects, the can and lemon, but failed on the bread by displacing it 3 mm past acceptable. Introducing an obstacle reduced random-object restoration success from 66.7\% to 11.1\%. Scene perception was the primary source of failure, although successful navigation around the obstacle was demonstrated.
+In this project, the goal was to create a simulated robot arm system that detects when an object on a table has been moved, determines its displacement, and returns it to its original position. We managed to succeed in our goal and then continue testing its durability and experimenting with various factors that affect the robot's vision system. Two baseline simulations were used and altered for experiment testing. They were simulated in MuJoCo and Robosuite. The first simulation baseline was the cube setup which tracked colored cubes through RGB-D video. The second simulation was the random object setup which compared before and after images of the tabletop environment using Grounding DINO, SAM 2, GG-CNN, and RRT-Connect. Based on the experiments performed, the cube simulation provided the most reliable results and had the most potential for experimentation. The instance tracker used kept errors under 3\,mm in the same color cube experiments, where the color baseline was off by over 200\,mm. All of the path trajectories experimented with still kept the error under 2.5\,mm of error. However, the randomized erratic path technique caused a higher error for the snapshot method over the full clip method. Whether an object passed closely near another object also did not affect the ability of the system to correctly identify the moved object. It was also concluded that changing the frame rate from the default did not affect which cube was chosen as the displaced object and whether it was returned properly or not. However, on the random object pipeline, it was able to return some of the objects, the can and lemon, but failed on the bread by displacing it 3\,mm past acceptable. Introducing an obstacle reduced random-object restoration success from 66.7\% to 11.1\%. Scene perception was the primary source of failure, although successful navigation around the obstacle was demonstrated.
 
 The main lesson from this project is that it is harder to know which object moved rather than knowing where objects are. This is increasingly difficult because the vision system can detect objects and identify them, but can become increasingly hard to know exactly which object it was that moved, given a variety of factors. This effect was most noticeable when there are multiple identical objects and obstacles present. Specifically, locating a cube with a depth image was accurate in most cases, but as soon as identical objects are introduced, it became very difficult for the system to tell them apart. For the cube setup, the video helped a lot and was actually what helped the system adapt to determine cube identity when there were identical cubes. However, comparing only the beginning and end of a simulation was reliable sometimes but caused issues in experiments that couldn't rely on color alone. Additionally, by creating and learning the cube setup first, it made it easier to determine the faults with the random object setup. As in, the cube setup was able to rely on color alone for the most part, but the random object pipeline introduced variations and patterns that challenged us to create a capable vision system. We also learned how difficult it can be to determine object displacement calculations in a system like this, and how it can be affected by changing the paths and adding in obstacles. The calculations can end up wildly higher than normal or smaller than expected, depending on what happened during the simulation. However, we were able to determine proper guidelines to minimize error and accurately determine object displacement.
 
@@ -409,7 +469,6 @@ There is still potential for future work and further testing of our system. The 
 \pending{Describe the sections, figures, and analysis you contributed.}
 
 \IfFileExists{main.bib}{
-  \nocite{*}
   \bibliographystyle{plain}
   \bibliography{main}
 }{}
