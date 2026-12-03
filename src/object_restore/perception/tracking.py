@@ -43,6 +43,7 @@ def detect_box_instances(rgb: np.ndarray) -> list[Detection]:
     return _detect_color_components(rgb, largest_only=False)
 
 
+# Find connected regions in each cube color mask.
 def _detect_color_components(rgb: np.ndarray, *, largest_only: bool) -> list[Detection]:
     hsv = cv2.cvtColor(rgb, cv2.COLOR_RGB2HSV)
     min_area = max(1, round(rgb.shape[0] * rgb.shape[1] * 0.00015))
@@ -119,6 +120,7 @@ class _InstanceTrack:
 
 # Match detections using their positions on the table.
 class InstanceTracker:
+    # Start with no instance tracks and validate the match distance.
     def __init__(self, *, max_distance_m: float) -> None:
         if not math.isfinite(max_distance_m) or max_distance_m <= 0:
             raise ValueError("Tracking distance must be positive and finite")
@@ -126,6 +128,7 @@ class InstanceTracker:
         self._tracks: dict[int, _InstanceTrack] = {}
         self._next_id = 1
 
+    # Match nearby detections by color and keep their track IDs.
     def update(
         self, detections: list[tuple[Detection, tuple[float, float]]]
     ) -> list[TrackedDetection]:

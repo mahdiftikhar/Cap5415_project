@@ -54,6 +54,7 @@ class RestorationTests(unittest.TestCase):
         self.assertEqual(result.lifted_m, 0)
         self.assertGreater(result.position_error_m, 0.02)
 
+    # Return the right red cube when the prediction uses a track ID.
     def test_instance_prediction_returns_the_correct_red_cube(self):
         episode = self.two_red_episode()
         prediction = replace(oracle_prediction(episode), observable_id="red_track_9")
@@ -64,12 +65,14 @@ class RestorationTests(unittest.TestCase):
         self.assertEqual(result.observable_id, "red_box_1")
         self.assertLess(result.max_other_cube_shift_m, 0.001)
 
+    # Require a same-color cube near the predicted pickup point.
     def test_instance_prediction_requires_a_same_color_cube_near_pickup(self):
         episode = self.two_red_episode()
         prediction = replace(oracle_prediction(episode), observable_id="blue_track_1")
         with self.assertRaisesRegex(ValueError, "one same-color cube near pickup"):
             restore(episode, prediction)
 
+    # Reject the prediction when two cubes match the pickup point.
     def test_instance_prediction_rejects_two_pickup_matches(self):
         episode = self.two_red_episode()
         first, second, _ = episode.objects
@@ -88,6 +91,7 @@ class RestorationTests(unittest.TestCase):
         ):
             restore(episode, prediction)
 
+    # Build a two-red scene with separate pickup positions.
     def two_red_episode(self):
         return generate_episode(
             GeneratorConfig(colors="two-red"),

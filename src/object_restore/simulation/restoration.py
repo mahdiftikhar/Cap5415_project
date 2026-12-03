@@ -32,6 +32,7 @@ CLOSED = 1.0
 PICKUP_MATCH_TOLERANCE_M = 0.02
 
 
+# Resolve the cube by its label or by color near the pickup point.
 def _resolve_target(
     episode: Episode, label: str | None, pickup_xy: np.ndarray
 ) -> ObjectSpec:

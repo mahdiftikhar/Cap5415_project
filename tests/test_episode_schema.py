@@ -48,6 +48,7 @@ class EpisodeTests(unittest.TestCase):
                 sum(o.initial_pose != o.final_pose for o in episode.objects), 1
             )
 
+    # Check that a two-red episode has one mover and regenerates from its seed.
     def test_two_red_scene_keeps_one_mover_and_can_be_regenerated(self):
         config = replace(self.config, colors="two-red")
         episode = generate_episode(config, 1, {"joint": 0.0}, {"test": "1"})
@@ -72,6 +73,7 @@ class EpisodeTests(unittest.TestCase):
             regenerate_episode(episode, output)
             self.assertEqual(Episode.load(output), episode)
 
+    # Check the number of red cubes in each preset.
     def test_red_count_presets(self):
         episodes = {}
         for preset, reds, total in (

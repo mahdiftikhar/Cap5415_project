@@ -39,6 +39,7 @@ def _track_label(tracking: str, track_id: int, color: str) -> str:
 class RgbdDisplacementPredictor:
     """Compare 3D cube centers near the start and end of an episode."""
 
+    # Set the tracking mode for the endpoint snapshots.
     def __init__(self, *, tracking: str = "color") -> None:
         self.tracking = tracking
 
@@ -80,6 +81,7 @@ class RgbdDisplacementPredictor:
 
 # Uses the whole video
 class ClipPredictor:
+    # Set the tracking mode for the full clip.
     def __init__(self, *, tracking: str = "color") -> None:
         self.tracking = tracking
 

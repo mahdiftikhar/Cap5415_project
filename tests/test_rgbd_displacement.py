@@ -51,6 +51,7 @@ class RgbdDisplacementTests(unittest.TestCase):
         )
         np.testing.assert_allclose(prediction.final_position_m, [0.1225, 0.3275, 0.975])
 
+    # Check that instance tracking identifies the red cube that moved.
     def test_instance_mode_selects_the_moving_red_cube(self):
         steps = [(0.0, 20), (0.1, 20), (0.2, 20), (0.3, 20)]
         steps += [(0.4, 25), (0.5, 30), (0.6, 35), (0.7, 40)]

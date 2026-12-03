@@ -44,6 +44,7 @@ class TrackingTests(unittest.TestCase):
             "red", [detection.color for detection in detect_boxes(scene(None))]
         )
 
+    # Keep separate detections for both red cubes.
     def test_keeps_both_red_regions_in_instance_detector(self):
         rgb = scene(12)
         rgb[40:50, 65:75] = (200, 10, 40)
@@ -72,6 +73,7 @@ class TrackingTests(unittest.TestCase):
         self.assertEqual(reappeared[0].track_id, first[0].track_id)
         self.assertEqual(reappeared[0].trail_xy, (reappeared[0].detection.center_xy,))
 
+    # Keep track IDs when detections arrive in a different order.
     def test_instance_tracker_keeps_ids_when_detection_order_changes(self):
         tracker = InstanceTracker(max_distance_m=0.05)
         rgb = scene(12)
@@ -88,6 +90,7 @@ class TrackingTests(unittest.TestCase):
             [track.track_id for track in second], [first[1].track_id, first[0].track_id]
         )
 
+    # Reject distant matches and expire missing tracks.
     def test_instance_tracker_rejects_jumps_and_expires_missing_ids(self):
         tracker = InstanceTracker(max_distance_m=0.05)
         red = detect_boxes(scene(12))[0]
