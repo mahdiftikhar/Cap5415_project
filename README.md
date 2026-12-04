@@ -1,6 +1,6 @@
-# Putting Objects Back
+# Putting Objects Back: Vision-Guided Tabletop Restoration
 
-CAP5415 Computer Vision Systems Project
+CAP5415 Computer Vision Project
 
 This project uses a simulated Franka Panda robot to identify objects that have been moved on a tabletop and return them to their original positions using RGB-D camera data.
 
@@ -26,7 +26,7 @@ The main libraries used are:
 - torchvision
 - Transformers
 
-Library versions are specified in `uv.lock`. FFmpeg is also required if exporting MP4 videos.
+Versions are specified in `uv.lock`.
 
 ## Dataset Generation and Cube Pipeline
 
@@ -115,5 +115,3 @@ To view a live demonstration in the simulator, run:
 ```sh
 uv run --locked python toys/viewer.py --displace --side-by-side
 ```
-
-Press Enter in the simulator window to begin the demonstration.
